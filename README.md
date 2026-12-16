@@ -43,12 +43,3 @@ Saving an already published outfit preserves its published status; the current C
 Grand Theft Auto, its characters and game imagery are associated with Rockstar Games and Take-Two Interactive; this is an independent fan project and is not endorsed by them. Catalogue records and local photographs were already supplied with the project. Individual image creators, original sources, reuse permissions and catalogue provenance still require verification; filenames are not proof of attribution. Verified credits and source URLs can be recorded in the CMS.
 
 Typography is served by [Google Fonts](https://fonts.google.com/) (Inter and Cormorant Garamond); icons use [Font Awesome Free](https://fontawesome.com/license/free). Firebase's browser SDK is provided by [Google Firebase](https://firebase.google.com/). Review any third-party source code, assets and required citations before submission.
-
-## Known limitations
-
-- The hero currently uses its poster; no video file is configured.
-- Individual asset credits and reuse permissions still require verification.
-- Published database rules are not available for comparison here. Local rules must be reviewed and, if needed, deployed manually by the administrator; no rules were deployed during this audit.
-- Authenticated CMS CRUD, image persistence, publishing, logout and authorization need live administrator testing. The CMS has no explicit unpublish action.
-- Tests use isolated mock data and do not establish that production writes or deployed rules work.
-
