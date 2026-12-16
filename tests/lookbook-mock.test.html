@@ -85,6 +85,13 @@
         JSON.stringify(originalIds) === JSON.stringify(ids(groups[1])) &&
         groups[1].getAttribute("aria-hidden") === "true" &&
         [...groups[1].querySelectorAll("a, button")].every((item) => item.tabIndex === -1));
+      const carouselStyle = getComputedStyle(carousel);
+      check("edge fade is limited to the carousel viewport",
+        carouselStyle.maskImage.includes("linear-gradient") &&
+        carouselStyle.webkitMaskImage.includes("linear-gradient") &&
+        carouselStyle.getPropertyValue("--carousel-fade").trim() ===
+          (window.matchMedia("(max-width: 700px)").matches ? "5%" : "8%") &&
+        getComputedStyle(document.querySelector("#carousel-controls")).maskImage === "none");
 
       nextFrame();
       for (let index = 0; index < 30; index += 1) nextFrame();
@@ -97,10 +104,16 @@
       nextFrame();
       nextFrame();
       check("motion resumes after hover", carousel.scrollLeft > beforeHover);
-      section.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      const cardLink = groups[0].querySelector("a");
+      cardLink.focus();
       check("keyboard focus pauses motion", !frames.size);
-      section.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      cardLink.blur();
       check("motion resumes when focus leaves", frames.size === 1);
+      const nextButton = document.querySelector("#carousel-next");
+      const originalMatches = nextButton.matches.bind(nextButton);
+      nextButton.matches = (selector) => selector === ":focus-visible" ? false : originalMatches(selector);
+      nextButton.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      check("pointer-focused controls do not keep motion paused", frames.size === 1);
 
       const gap = parseFloat(getComputedStyle(carousel).columnGap);
       const cycleWidth = groups[0].getBoundingClientRect().width + gap;
@@ -120,6 +133,17 @@
         JSON.parse(localStorage.getItem("vcd:saved-outfits")).includes(originalIds[0]) &&
         groups[0].querySelector("[data-save-id]").getAttribute("aria-pressed") === "true" &&
         groups[1].querySelector("a").getAttribute("href").includes(encodeURIComponent(originalIds[0])));
+
+      const scrollBy = carousel.scrollBy.bind(carousel);
+      let distance = 0;
+      carousel.scrollBy = ({ left }) => { distance = left; carousel.scrollLeft += left; };
+      carousel.scrollLeft = 0;
+      document.querySelector("#carousel-previous").click();
+      check("manual previous wraps to the preceding outfit",
+        distance < 0 && Math.abs(carousel.scrollLeft - (cycleWidth + distance)) < 1);
+      nextButton.click();
+      check("manual next advances by one outfit", distance > 0);
+      carousel.scrollBy = scrollBy;
 
       carousel.scrollLeft = 0;
       carousel.dispatchEvent(new Event("touchstart"));

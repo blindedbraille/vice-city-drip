@@ -212,8 +212,8 @@ carouselRegion.addEventListener("pointerleave", (event) => {
   pointerInside = false;
   scheduleCarousel();
 });
-carouselRegion.addEventListener("focusin", () => {
-  focusInside = true;
+carouselRegion.addEventListener("focusin", (event) => {
+  focusInside = event.target.matches(":focus-visible");
   scheduleCarousel();
 });
 carouselRegion.addEventListener("focusout", (event) => {

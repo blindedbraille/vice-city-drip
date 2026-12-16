@@ -109,11 +109,14 @@
 
 .carousel-track {
   --carousel-gap: clamp(12px, 1.6vw, 28px);
+  --carousel-fade: 8%;
   display: flex;
   gap: var(--carousel-gap);
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--carousel-fade), #000 calc(100% - var(--carousel-fade)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--carousel-fade), #000 calc(100% - var(--carousel-fade)), transparent);
 }
 
 .carousel-track::-webkit-scrollbar {
@@ -328,6 +331,7 @@
 
   .carousel-track {
     --carousel-gap: 12px;
+    --carousel-fade: 5%;
   }
 
   .section-heading-row {
