@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Public website mock-data tests</title>
+</head>
+<body>
+  <h1>Public website mock-data tests</h1>
+  <pre id="results" role="status">Running…</pre>
+  <script type="module">
+    import {
+      filterPublishedOutfits,
+      featuredCollections,
+      getSavedOutfitIds,
+      imageSource,
+      announce,
+      escapeHtml,
+      externalUrl,
+      initSaveButtons,
+      initPublicShell,
+      itemPriceLabel,
+      money,
+      outfitCard,
+      priceBreakdown,
+      recordEntries,
+      relationshipIds,
+      tagsOf,
+      toggleSavedOutfit
+    } from "../js/public-utils.mjs";
+    import { applyImageAdjustment, imageAdjustmentStyle } from "../js/image-adjustments.mjs";
+    import { outfitItemPrice } from "../js/outfit-pricing.mjs";
+
+    const records = {
+      clothing: { shirt: { name: "Shirt", price: 20 } },
+      hairstyles: {
+        cut: { name: "Cut", type: "Hairstyle", price: 15 },
+        makeup: { name: "Makeup", type: "Makeup", price: 8 }
+      },
+      tattoos: { ink: { name: "Tattoo", price: 7 } }
+    };
+    const outfits = [
+      { id: "a", name: "Night Drive", character: "Jason", published: true, total_price: 50, category_ids: { city: true }, tags: ["Night", "Street"], created_at: 4 },
+      { id: "b", name: "Day Look", character: "Lucia", published: true, total_price: null, category_ids: { coast: true }, tags: ["Resort"], created_at: 5 },
+      { id: "c", name: "After Hours", character: "Lucia", published: true, total_price: 80, category_ids: { city: true }, tags: ["Night"], created_at: 3 },
+      { id: "draft", name: "Hidden draft", character: "Jason", published: false, total_price: 10 }
+    ];
+    const categories = {
+      city: { name: "City Edit" },
+      coast: { name: "Coast Edit" }
+    };
+
+    const header = document.createElement("header");
+    header.innerHTML = `
+      <button id="menu-toggle" type="button" aria-controls="mobile-navigation"
+        aria-expanded="false" aria-label="Open navigation">Menu</button>`;
+    const menu = document.createElement("nav");
+    menu.id = "mobile-navigation";
+    menu.className = "mobile-navigation";
+    menu.setAttribute("aria-label", "Mobile navigation");
+    menu.hidden = true;
+    menu.innerHTML = `
+      <div class="mobile-navigation__top">
+        <a class="site-wordmark" href="index.html">Vice City Drip</a>
+        <button id="menu-close" type="button">Close</button>
+      </div>
+      <div class="mobile-nav__links">
+        <a href="#collections">Explore</a>
+        <a href="collection.html">Collections</a>
+        <a href="about.html">About</a>
+        <a href="search.html">Search</a>
+        <a href="saved.html">Saved</a>
+      </div>`;
+    document.body.prepend(menu);
+    document.body.prepend(header);
+    initPublicShell();
+    const tests = [
+      ["image adjustment metadata is bounded and included on outfit cards", () => {
+        const style = imageAdjustmentStyle({ image_position_x: 70, image_position_y: 25, image_scale: 1.5, image_fit: "contain" });
+        const unsafe = imageAdjustmentStyle({ image_position_x: 500, image_fit: "invalid" });
+        return style.includes("--image-x:70%") && style.includes("--image-scale:1.5") &&
+          style.includes("--image-fit:contain") && unsafe.includes("--image-x:100%") &&
+          unsafe.includes("--image-fit:cover") &&
+          outfitCard({ id: "a", image: "images/mock.jpg", image_scale: 1.5 }).includes("--image-scale:1.5") &&
+          imageAdjustmentStyle({}) === "";
+      }],
+      ["navigation enhancement preserves destinations and cycles all links", () => {
+        const enhancedLinks = [...menu.querySelectorAll(".scroll-menu__link")];
+        const active = menu.querySelector(".mobile-nav__links li.is-active a");
+        return document.body.classList.contains("has-fullscreen-menu") &&
+          enhancedLinks.length === 5 &&
+          enhancedLinks[0].getAttribute("href") === "#collections" &&
+          enhancedLinks[1].getAttribute("href") === "collection.html" &&
+          active === enhancedLinks[0] &&
+          Boolean(menu.querySelector(".scroll-menu__indicator .fa-arrow-right"));
+      }],
+      ["navigation opens as a modal and keyboard selection wraps", async () => {
+        const links = [...menu.querySelectorAll(".scroll-menu__link")];
+        document.querySelector("#menu-toggle").click();
+        const opened = !menu.hidden &&
+          menu.getAttribute("role") === "dialog" &&
+          menu.getAttribute("aria-modal") === "true" &&
+          header.inert &&
+          document.activeElement === links[0];
+        document.dispatchEvent(new KeyboardEvent("keydown", {
+          key: "ArrowUp",
+          bubbles: true,
+          cancelable: true
+        }));
+        await new Promise((resolve) => setTimeout(resolve, 450));
+        const wrapped = document.activeElement === links.at(-1) &&
+          links.at(-1).closest("li").classList.contains("is-active");
+        document.dispatchEvent(new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true
+        }));
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        const escapeClosed = menu.hidden && !header.inert;
+        document.querySelector("#menu-toggle").click();
+        menu.querySelector("#menu-close").click();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return opened && wrapped && escapeClosed && menu.hidden && !header.inert;
+      }],
+      ["wheel and touch gestures cycle without accidental link activation", async () => {
+        const links = [...menu.querySelectorAll(".scroll-menu__link")];
+        document.querySelector("#menu-toggle").click();
+        const beforeWheel = menu.querySelector("li.is-active a")?.dataset.menuIndex;
+        const beforeWheelTransform = links[0].closest("li").style.transform;
+        const wheel = new WheelEvent("wheel", {
+          deltaY: 240,
+          bubbles: true,
+          cancelable: true
+        });
+        menu.dispatchEvent(wheel);
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        const afterWheel = menu.querySelector("li.is-active a")?.dataset.menuIndex;
+        const afterWheelTransform = links[0].closest("li").style.transform;
+        const startY = 500;
+        menu.dispatchEvent(new PointerEvent("pointerdown", {
+          pointerId: 1,
+          pointerType: "touch",
+          clientY: startY,
+          bubbles: true
+        }));
+        menu.dispatchEvent(new PointerEvent("pointermove", {
+          pointerId: 1,
+          pointerType: "touch",
+          clientY: startY - 100,
+          bubbles: true
+        }));
+        menu.dispatchEvent(new PointerEvent("pointerup", {
+          pointerId: 1,
+          pointerType: "touch",
+          clientY: startY - 100,
+          bubbles: true
+        }));
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const afterTouch = menu.querySelector("li.is-active a")?.dataset.menuIndex;
+        const currentUrl = location.href;
+        links[0].click();
+        const clickSuppressed = location.href === currentUrl;
+        document.dispatchEvent(new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true
+        }));
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        const passed = wheel.defaultPrevented &&
+          afterWheelTransform !== beforeWheelTransform &&
+          afterTouch !== afterWheel &&
+          clickSuppressed &&
+          menu.hidden;
+        if (!passed) {
+          throw new Error(JSON.stringify({
+            wheelPrevented: wheel.defaultPrevented,
+            beforeWheel,
+            afterWheel,
+            beforeWheelTransform,
+            afterWheelTransform,
+            afterTouch,
+            clickSuppressed,
+            hidden: menu.hidden
+          }));
+        }
+        return true;
+      }],
+      ["navigation link activation retains its route", async () => {
+        const links = [...menu.querySelectorAll(".scroll-menu__link")];
+        document.querySelector("#menu-toggle").click();
+        links[0].click();
+        const reachedDestination = window.location.hash === "#collections";
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        history.replaceState(null, "", `${location.pathname}${location.search}`);
+        return reachedDestination && menu.hidden;
+      }],
+      ["relative image paths encode spaces", () =>
+        imageSource("/images/clothing/Lucia/cream top.webp") ===
+        "images/clothing/Lucia/cream%20top.webp"],
+      ["WebP and query suffixes remain supported", () =>
+        imageSource("images/hairstyles/90s Preppy.webp?v=2") ===
+        "images/hairstyles/90s%20Preppy.webp?v=2"],
+      ["unsafe protocols and parent traversal are rejected", () =>
+        imageSource("javascript:alert(1)") === "" &&
+        imageSource("../private/image.jpg") === ""],
+      ["relationship IDs support arrays and keyed records", () =>
+        relationshipIds(["a", "b"]).join(",") === "a,b" &&
+        relationshipIds({ a: true, b: true }).join(",") === "a,b"],
+      ["tag strings normalize to searchable tags", () =>
+        tagsOf("Night,  Street ,").join("|") === "Night|Street"],
+      ["featured collections include every featured record in display order", () => {
+        const collectionRecords = Object.fromEntries(
+          Array.from({ length: 6 }, (_, index) => {
+            const number = 6 - index;
+            return [`collection_${number}`, {
+              name: `Collection ${number}`,
+              featured: true,
+              display_order: number
+            }];
+          }).concat([["hidden", { name: "Not featured", featured: false, display_order: 0 }]])
+        );
+        const featured = featuredCollections(collectionRecords);
+        return featured.length === 6 &&
+          featured.map((item) => item.name).join("|") ===
+            "Collection 1|Collection 2|Collection 3|Collection 4|Collection 5|Collection 6";
+      }],
+      ["archive search includes collection names and never includes drafts", () => {
+        const result = filterPublishedOutfits(outfits, { query: "city edit" }, categories);
+        return result.results.map((item) => item.id).sort().join(",") === "a,c";
+      }],
+      ["archive filters combine character, collection and style", () => {
+        const result = filterPublishedOutfits(outfits, {
+          character: "Lucia",
+          categoryId: "city",
+          style: "night"
+        }, categories);
+        return result.results.map((item) => item.id).join(",") === "c";
+      }],
+      ["price range excludes incomplete totals and reports their count", () => {
+        const result = filterPublishedOutfits(outfits, { minPrice: 40, maxPrice: 70 }, categories);
+        return result.results.map((item) => item.id).join(",") === "a" &&
+          result.excludedIncomplete === 1;
+      }],
+      ["price sorting keeps incomplete totals after known prices", () => {
+        const result = filterPublishedOutfits(outfits, { sort: "price-low" }, categories);
+        return result.results.map((item) => item.id).join(",") === "a,c,b";
+      }],
+      ["complete costs separate makeup from grooming", () => {
+        const price = priceBreakdown({
+          clothing_ids: ["shirt"],
+          hairstyle_ids: ["cut", "makeup"],
+          tattoo_ids: ["ink"]
+        }, records.clothing, records.hairstyles, records.tattoos);
+        return price.clothing.value === 20 && price.hair.value === 15 &&
+          price.makeup.value === 8 && price.tattoo.value === 7 &&
+          price.total.value === 50 && price.total.complete;
+      }],
+      ["unknown component prices keep total incomplete with known subtotal", () => {
+        const price = priceBreakdown({
+          clothing_ids: ["missing"],
+          hairstyle_ids: ["cut"],
+          tattoo_ids: []
+        }, records.clothing, records.hairstyles, records.tattoos);
+        return !price.total.complete && price.total.value === null &&
+          price.clothing.knownValue === 0 && price.hair.value === 15;
+      }],
+      ["outfit cards safely encode titles and links", () => {
+        const markup = outfitCard({ id: "look 1", name: "<Look>", image: "" });
+        return markup.includes("&lt;Look&gt;") &&
+          markup.includes("outfit.html?id=look%201") &&
+          !markup.includes("<Look>");
+      }],
+      ["gallery recovers after an image fails", () => {
+        const container = document.createElement("div");
+        container.innerHTML = '<img id="gallery-image" alt="Mock outfit">';
+        document.body.append(container);
+        const image = container.querySelector("img");
+        image.dispatchEvent(new Event("error"));
+        const failed = image.hidden && Boolean(container.querySelector(".image-placeholder"));
+        image.dispatchEvent(new Event("load"));
+        const recovered = !image.hidden && !container.querySelector(".image-placeholder");
+        container.remove();
+        return failed && recovered;
+      }],
+      ["saved outfit toggle persists and restores isolated browser state", () => {
+        const key = "vcd:saved-outfits";
+        const before = localStorage.getItem(key);
+        try {
+          localStorage.setItem(key, "[]");
+          const firstState = toggleSavedOutfit("mock-look");
+          const saved = getSavedOutfitIds();
+          const secondState = toggleSavedOutfit("mock-look");
+          return firstState && saved.includes("mock-look") &&
+            !secondState && !getSavedOutfitIds().includes("mock-look");
+        } finally {
+          if (before === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, before);
+        }
+      }],
+      ["bookmark buttons expose and toggle their saved state", async () => {
+        const key = "vcd:saved-outfits";
+        const before = localStorage.getItem(key);
+        const button = document.createElement("button");
+        button.className = "cta-animated";
+        button.dataset.saveId = "mock-button";
+        button.setAttribute("aria-label", "Save Mock outfit");
+        button.innerHTML = '<i class="fa-regular fa-bookmark" aria-hidden="true"></i><span class="save-label">Save outfit</span>';
+        document.body.append(button);
+        try {
+          localStorage.setItem(key, "[]");
+          initSaveButtons(document.body);
+          button.click();
+          await Promise.resolve();
+          const saved = button.getAttribute("aria-pressed") === "true" &&
+            button.getAttribute("aria-label") === "Remove Mock outfit" &&
+            button.querySelector(".save-label").textContent === "Saved" &&
+            button.querySelector(".fa-bookmark").classList.contains("fa-solid") &&
+            button.querySelector('.cta-roll__layer[aria-hidden="true"] .fa-bookmark').classList.contains("fa-solid") &&
+            button.querySelector('.cta-roll__layer[aria-hidden="true"] .save-label').textContent === "Saved";
+          button.click();
+          const removed = button.getAttribute("aria-pressed") === "false" &&
+            button.getAttribute("aria-label") === "Save Mock outfit" &&
+            button.querySelector(".fa-bookmark").classList.contains("fa-regular");
+          return saved && removed;
+        } finally {
+          button.remove();
+          if (before === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, before);
+        }
+      }],
+      ["public outfit details show manual prices and ordered gallery adjustments", async () => {
+        const fixture = document.createElement("div");
+        fixture.innerHTML = '<div id="outfit-detail"></div><section id="related-section" hidden><div id="related-outfits"></div></section>';
+        document.body.append(fixture);
+        const oldUrl = location.href;
+        const oldTitle = document.title;
+        const outfit = {
+          id: "mock", name: "Mock look", published: true,
+          image: new URL("../images/outfits/Lucia/otwpetal-fit.jpg", location.href).href,
+          gallery_images: { 0: new URL("../images/outfits/Jason/SaasBee-fit-jason.jpg", location.href).href, 2: new URL("../images/outfits/Lucia/otwpetal-fit.jpg", location.href).href },
+          gallery_image_adjustments: {
+            0: { image_position_x: 25, image_position_y: 70, image_scale: 1.5, image_fit: "contain" },
+            2: { image_position_x: 80, image_position_y: 50, image_scale: 1, image_fit: "cover" }
+          },
+          clothing_ids: { shirt: true },
+          pricing_mode: "manual",
+          price_overrides: { clothing_ids: { shirt: 42 }, subtotals: { clothing: 55 }, total: 60 },
+          total_price: 60
+        };
+        try {
+          history.replaceState(null, "", "?id=mock");
+          const source = (await (await fetch("../js/outfit.js")).text())
+            .replace(/^import\b[\s\S]*?;\s*/gm, "")
+            .replace(/loadOutfit\(\);\s*$/, "");
+          const stubs = {
+            getAll: async (node) => ({ clothing: records.clothing, hairstyles: {}, tattoos: {}, categories: {} }[node] || {}),
+            getPublishedOutfits: async () => ({ mock: outfit }),
+            applyImageAdjustment, imageAdjustmentStyle, outfitItemPrice,
+            announce, escapeHtml, externalUrl, imageSource, initPublicShell: () => {},
+            initSaveButtons: () => {}, itemPriceLabel, money, outfitCard, priceBreakdown,
+            recordEntries, relationshipIds, tagsOf
+          };
+          await new Function(...Object.keys(stubs), `${source}\nreturn loadOutfit();`)(...Object.values(stubs));
+          const detail = fixture.querySelector("#outfit-detail");
+          const thumbnails = [...detail.querySelectorAll("[data-gallery-index]")];
+          const correctPrices = detail.textContent.includes("$60.00") &&
+            detail.textContent.includes("$55.00") && detail.textContent.includes("$42.00");
+          thumbnails[1].click();
+          const image = detail.querySelector("#gallery-image");
+          const second = image.getAttribute("src").includes("SaasBee") &&
+            image.style.getPropertyValue("--image-x") === "25%" &&
+            image.style.getPropertyValue("--image-scale") === "1.5";
+          thumbnails[2].click();
+          return correctPrices && thumbnails.length === 3 && second &&
+            image.style.getPropertyValue("--image-x") === "80%";
+        } finally {
+          history.replaceState(null, "", oldUrl);
+          document.title = oldTitle;
+          fixture.remove();
+        }
+      }],
+      ["component summaries keep their chevrons inside narrow layouts", async () => {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = "../css/outfit.css";
+        await new Promise((resolve, reject) => {
+          link.onload = resolve;
+          link.onerror = () => reject(new Error("Unable to load outfit styles"));
+          document.head.append(link);
+        });
+        const fixture = document.createElement("section");
+        fixture.className = "component-section";
+        fixture.style.width = "240px";
+        fixture.innerHTML = `<details><summary>
+          <i class="component-summary-icon">X</i>
+          <span>Clothing &amp; accessories</span>
+          <span class="component-summary-total">Incomplete · known $439.00</span>
+          <i class="component-summary-chevron">X</i>
+        </summary></details>`;
+        document.body.append(fixture);
+        try {
+          const summary = fixture.querySelector("summary").getBoundingClientRect();
+          const chevron = fixture.querySelector(".component-summary-chevron").getBoundingClientRect();
+          return chevron.right <= summary.right + 1;
+        } finally {
+          fixture.remove();
+          link.remove();
+        }
+      }],
+      ["image zoom preserves proportions in public image frames", async () => {
+        const links = ["../css/public-base.css", "../css/components.css", "../css/home.css", "../css/outfit.css"];
+        const loaded = await Promise.all(links.map((href) => new Promise((resolve, reject) => {
+          const link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.href = href;
+          link.onload = () => resolve(link);
+          link.onerror = () => reject(new Error(`Unable to load ${href}`));
+          document.head.append(link);
+        })));
+        const fixture = document.createElement("div");
+        fixture.style.pointerEvents = "none";
+        const style = imageAdjustmentStyle({
+          image_position_x: 35, image_position_y: 65, image_scale: 1.8, image_fit: "contain"
+        });
+        const selectors = ["outfit-card__media", "collection-feature__image", "outfit-gallery__main", "component-item__image"];
+        fixture.innerHTML = selectors.map((name) =>
+          `<div class="${name}" style="width:140px;height:140px"><img style="${style}"></div>`).join("");
+        document.body.append(fixture);
+        try {
+          return [...fixture.children].every((frame) => {
+            const image = frame.querySelector("img");
+            const frameRect = frame.getBoundingClientRect();
+            const imageRect = image.getBoundingClientRect();
+            const css = getComputedStyle(image);
+            return Math.abs(imageRect.width / frameRect.width - 1.8) < 0.02 &&
+              Math.abs(imageRect.height / frameRect.height - 1.8) < 0.02 &&
+              css.objectPosition === "35% 65%" && css.objectFit === "contain";
+          });
+        } finally {
+          fixture.remove();
+          loaded.forEach((link) => link.remove());
+        }
+      }]
+    ];
+
+    const failures = [];
+    for (const [name, test] of tests) {
+      try {
+        if (!(await test())) failures.push(`FAIL ${name}`);
+      } catch (error) {
+        failures.push(`FAIL ${name}: ${error.message}`);
+      }
+    }
+    document.querySelector("#results").textContent = failures.length
+      ? failures.join("\n")
+      : `Passed ${tests.length} isolated public mock-data tests.`;
+    if (failures.length) throw new Error(failures.join("; "));
+  </script>
+</body>
+</html>

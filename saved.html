@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Your saved looks from the Vice City Drip outfit archive.">
+  <title>Saved Outfits — Vice City Drip</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="css/design-tokens.css">
+  <link rel="stylesheet" href="css/public-base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/saved.css">
+</head>
+<body class="public-page">
+  <header class="site-header">
+    <div class="site-header__left">
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-controls="mobile-navigation"
+        aria-expanded="false" aria-label="Open navigation"><span class="sr-only">Open navigation</span><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+      <nav class="desktop-nav" aria-label="Primary navigation">
+        <a href="collection.html">Explore</a><a href="index.html#collections">Collections</a><a href="about.html">About</a>
+      </nav>
+    </div>
+    <a class="site-wordmark" href="index.html" aria-label="Vice City Drip home">Vice City Drip</a>
+    <div class="site-header__right">
+      <nav class="header-actions" aria-label="Utility navigation">
+        <a class="header-action" href="search.html" aria-label="Search the archive">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <span class="header-action-label">Search</span>
+        </a>
+        <a class="header-action" href="saved.html" aria-current="page" aria-label="Saved outfits">
+          <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
+          <span class="header-action-label">Saved</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+  <nav class="mobile-navigation" id="mobile-navigation" hidden aria-label="Mobile navigation">
+    <div class="mobile-navigation__top">
+      <span class="site-wordmark">Vice City Drip</span><button class="menu-close" id="menu-close" type="button" aria-label="Close navigation"><span class="sr-only">Close navigation</span><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div class="mobile-nav__links">
+      <a href="collection.html">Explore</a><a href="index.html#collections">Collections</a><a href="about.html">About</a>
+      <a href="search.html">Search</a><a href="saved.html">Saved outfits</a>
+    </div>
+  </nav>
+  <div class="global-status" id="site-status" role="status" aria-live="polite"></div>
+  <main class="public-main page-shell utility-page">
+    <header class="utility-page__header">
+      <div>
+        <p class="eyebrow">Your edit</p>
+        <h1 class="page-heading">Saved outfits</h1>
+      </div>
+      <p class="archive-count" id="saved-count" aria-live="polite">Loading saved looks…</p>
+    </header>
+    <p class="search-page__notice" id="saved-notice" aria-live="polite">Saved in this browser only. No account is needed.</p>
+    <section aria-label="Saved published outfits">
+      <div class="outfit-grid" id="saved-outfits">
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div>
+      <a class="site-footer__brand" href="index.html">Vice City Drip</a>
+      <p>Independent, unofficial GTA VI fashion archive. Grand Theft Auto, its characters and game imagery are associated with Rockstar Games and Take-Two Interactive; this project is not affiliated with or endorsed by them.</p>
+    </div>
+    <nav class="site-footer__links" aria-label="Footer navigation">
+      <a href="collection.html">Explore</a><a href="about.html">About</a><a href="login.html">CMS login</a>
+    </nav>
+    <div class="footer-gradient" aria-hidden="true"></div>
+  </footer>
+  <script type="module" src="js/saved.js"></script>
+</body>
+</html>

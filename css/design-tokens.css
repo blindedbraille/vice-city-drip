@@ -1,0 +1,43 @@
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&family=Inter:wght@400;500;600;700&display=swap");
+@import url("./cta-roll.css");
+
+:root {
+  --color-background: #ffffff;
+  --color-secondary: #f5f4f0;
+  --color-text: #222222;
+  --color-muted: #737373;
+  --color-accent: #ff75ac;
+  --color-accent-light: #f8edf1;
+  --color-border: #e0e0e0;
+  --color-error: #b42318;
+  --color-success: #287a50;
+  --font-family: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-editorial: "Cormorant Garamond", Georgia, serif;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --border-radius: 0;
+  --input-height: 44px;
+  --sidebar-width: 248px;
+  --transition: 160ms ease;
+  --vcd-white: #ffffff;
+  --vcd-paper: #f5f4f0;
+  --vcd-charcoal: #222222;
+  --vcd-secondary: #737373;
+  --vcd-pink: #ff75ac;
+  --vcd-pink-strong: #ff75ac;
+  --vcd-pink-light: #f8edf1;
+  --vcd-border: #e0e0e0;
+  --vcd-navigation-gradient: linear-gradient(90deg, #f6b38b, #ff75ac, #b493d8, #86b6d7, #f6b38b);
+  --vcd-serif: "Cormorant Garamond", Georgia, serif;
+  --vcd-sans: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --vcd-page-width: 1680px;
+  --vcd-page-gutter: clamp(20px, 5vw, 88px);
+}

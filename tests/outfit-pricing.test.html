@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Outfit pricing tests</title>
+</head>
+<body>
+  <h1>Outfit pricing tests</h1>
+  <pre id="results" role="status">Running…</pre>
+  <script type="module">
+    import { calculateOutfitPrices } from "../js/outfit-pricing.mjs";
+
+    const fixtures = {
+      clothing: {
+        jacket: { price: 120 },
+        shirt: { price: 35 },
+        unknown: { price: null }
+      },
+      hairstyles: {
+        cut: { price: 60, type: "Hairstyle" },
+        makeup: { price: 30, type: "Makeup" },
+        makeup_unknown: { price: null, type: "Makeup" },
+        unknown: {}
+      },
+      tattoos: {
+        ink: { price: 25 },
+        unknown: { price: null }
+      }
+    };
+    const tests = [
+      ["known selected prices are totalled", () => {
+        const prices = calculateOutfitPrices(
+          { clothing_ids: ["jacket", "shirt"], hairstyle_ids: ["cut", "makeup"], tattoo_ids: ["ink"] },
+          fixtures.clothing,
+          fixtures.hairstyles,
+          fixtures.tattoos
+        );
+        return prices.complete && prices.clothing.value === 155 &&
+          prices.hair.value === 60 && prices.makeup.value === 30 &&
+          prices.tattoo.value === 25 &&
+          prices.clothing.complete && prices.hair.complete &&
+          prices.makeup.complete && prices.tattoo.complete;
+      }],
+      ["makeup is not double-counted as hair or grooming", () => {
+        const prices = calculateOutfitPrices(
+          { clothing_ids: [], hairstyle_ids: ["cut", "makeup"], tattoo_ids: [] },
+          fixtures.clothing,
+          fixtures.hairstyles,
+          fixtures.tattoos
+        );
+        return prices.hair.value === 60 && prices.makeup.value === 30 &&
+          prices.complete;
+      }],
+      ["unknown makeup prices keep makeup and total incomplete", () => {
+        const prices = calculateOutfitPrices(
+          { clothing_ids: [], hairstyle_ids: ["cut", "makeup_unknown"], tattoo_ids: [] },
+          fixtures.clothing,
+          fixtures.hairstyles,
+          fixtures.tattoos
+        );
+        return !prices.complete && prices.hair.value === 60 &&
+          !prices.makeup.complete && prices.makeup.value === null &&
+          prices.makeup.knownValue === 0;
+      }],
+      ["unknown prices remain incomplete, not zero", () => {
+        const prices = calculateOutfitPrices(
+          { clothing_ids: ["unknown"], hairstyle_ids: ["unknown"], tattoo_ids: ["ink"] },
+          fixtures.clothing,
+          fixtures.hairstyles,
+          fixtures.tattoos
+        );
+        return !prices.complete && !prices.clothing.complete && !prices.hair.complete &&
+          prices.clothing.value === null && prices.hair.value === null &&
+          prices.makeup.value === 0 && prices.tattoo.value === 25 &&
+          prices.clothing.knownValue === 0 && prices.hair.knownValue === 0 &&
+          prices.clothing.knownCount === 0 && prices.hair.knownCount === 0;
+      }],
+      ["known subtotal is retained beside unknown items", () => {
+        const prices = calculateOutfitPrices(
+          { clothing_ids: ["jacket", "unknown"], hairstyle_ids: [] },
+          fixtures.clothing,
+          fixtures.hairstyles,
+          fixtures.tattoos
+        );
+        return !prices.complete && !prices.clothing.complete &&
+          prices.clothing.value === null && prices.clothing.knownValue === 120 &&
+          prices.clothing.knownCount === 1 &&           prices.makeup.complete && prices.tattoo.complete;
+      }],
+      ["missing component relationships remain incomplete", () => {
+        const prices = calculateOutfitPrices(
+          { clothing_ids: ["missing"], hairstyle_ids: [] },
+          fixtures.clothing,
+          fixtures.hairstyles,
+          fixtures.tattoos
+        );
+        return !prices.complete && !prices.clothing.complete && prices.clothing.value === null;
+      }],
+      ["unknown tattoo prices keep outfit totals incomplete", () => {
+        const prices = calculateOutfitPrices(
+          { clothing_ids: [], hairstyle_ids: [], tattoo_ids: ["unknown"] },
+          fixtures.clothing,
+          fixtures.hairstyles,
+          fixtures.tattoos
+        );
+        return !prices.complete && !prices.tattoo.complete && prices.tattoo.value === null;
+      }],
+      ["manual item prices do not mutate catalogue records or fill other unknowns", () => {
+        const prices = calculateOutfitPrices(
+          { clothing_ids: ["jacket", "unknown"], hairstyle_ids: [], tattoo_ids: [] },
+          fixtures.clothing, fixtures.hairstyles, fixtures.tattoos,
+          { pricing_mode: "manual", price_overrides: { clothing_ids: { jacket: 75 } } }
+        );
+        return !prices.complete && prices.clothing.value === null &&
+          prices.clothing.knownValue === 75 && fixtures.clothing.jacket.price === 120;
+      }],
+      ["explicit subtotal and total overrides take precedence", () => {
+        const prices = calculateOutfitPrices(
+          { clothing_ids: ["unknown"], hairstyle_ids: ["cut"], tattoo_ids: [] },
+          fixtures.clothing, fixtures.hairstyles, fixtures.tattoos,
+          { pricing_mode: "manual", price_overrides: { subtotals: { clothing: 200 }, total: 0 } }
+        );
+        return prices.clothing.value === 200 && prices.hair.value === 60 &&
+          prices.total.complete && prices.total.value === 0;
+      }],
+      ["automatic mode ignores overrides", () => {
+        const prices = calculateOutfitPrices(
+          { clothing_ids: ["jacket"], hairstyle_ids: [], tattoo_ids: [] },
+          fixtures.clothing, fixtures.hairstyles, fixtures.tattoos,
+          { pricing_mode: "automatic", price_overrides: { clothing_ids: { jacket: 1 }, total: 2 } }
+        );
+        return prices.clothing.value === 120 && prices.total.value === 120;
+      }],
+      ["an outfit with no selected components has zero component cost", () => {
+        const prices = calculateOutfitPrices(
+          { clothing_ids: [], hairstyle_ids: [] },
+          fixtures.clothing,
+          fixtures.hairstyles,
+          fixtures.tattoos
+        );
+        return prices.complete && prices.clothing.value === 0 && prices.hair.value === 0 &&
+          prices.makeup.value === 0 && prices.tattoo.value === 0;
+      }]
+    ];
+
+    const failures = tests.flatMap(([name, test]) => {
+      try {
+        return test() ? [] : [`FAIL ${name}`];
+      } catch (error) {
+        return [`FAIL ${name}: ${error.message}`];
+      }
+    });
+    document.querySelector("#results").textContent = failures.length
+      ? failures.join("\n")
+      : `Passed ${tests.length} isolated mock-data tests.`;
+    if (failures.length) throw new Error(failures.join("; "));
+  </script>
+</body>
+</html>

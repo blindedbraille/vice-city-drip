@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <base href="../">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CMS mock-data tests</title>
+  <link rel="stylesheet" href="css/cms-base.css">
+  <link rel="stylesheet" href="css/admin.css">
+  <link rel="stylesheet" href="css/studio.css">
+</head>
+<body>
+  <h1>CMS mock-data tests</h1>
+  <pre id="results" role="status">Running…</pre>
+  <script type="module">
+    import { calculateOutfitPrices, outfitItemPrice } from "./js/outfit-pricing.mjs";
+    import { imagePreviewSource } from "./js/image-paths.mjs";
+    import { initRollingCtas, setRollingCtaText } from "./js/cta-roll.mjs";
+    import { bindImageEditor } from "./js/image-editor.mjs";
+    import { imageAdjustmentStyle, normalizeImageAdjustment } from "./js/image-adjustments.mjs";
+    import { imageSource } from "./js/public-utils.mjs";
+
+    const assertions = [];
+    function check(name, passed) {
+      assertions.push({ name, passed: Boolean(passed) });
+      if (!passed) throw new Error(name);
+    }
+
+    async function waitForImage(image) {
+      await image.decode();
+      check(`preview loads: ${image.getAttribute("alt")}`, image.naturalWidth > 0);
+    }
+
+    try {
+      const rollingButton = document.createElement("button");
+      rollingButton.className = "cta-animated";
+      rollingButton.textContent = "Review import";
+      document.body.append(rollingButton);
+      initRollingCtas(document.body);
+      setRollingCtaText(rollingButton, "Import complete");
+      await Promise.resolve();
+      const rollingLayers = rollingButton.querySelectorAll(".cta-roll__layer");
+      check("dynamic CTA updates preserve and synchronize both layers",
+        rollingLayers.length === 2 &&
+          [...rollingLayers].every((layer) => layer.textContent === "Import complete") &&
+          rollingLayers[1].getAttribute("aria-hidden") === "true");
+      rollingButton.remove();
+
+      check(
+        "image paths encode spaces and punctuation without double-encoding",
+        imagePreviewSource("images/mock path/Top & Tail.webp") ===
+          "images/mock%20path/Top%20%26%20Tail.webp" &&
+          imagePreviewSource("images/mock%20path/item.webp") ===
+          "images/mock%20path/item.webp"
+      );
+
+      const adminHtml = await (await fetch("admin.html")).text();
+      const adminDocument = new DOMParser().parseFromString(adminHtml, "text/html");
+      adminDocument.querySelectorAll("script").forEach((script) => script.remove());
+      document.body.insertAdjacentHTML("beforeend", adminDocument.body.innerHTML);
+
+      const data = {
+        outfits: {},
+        categories: { collection: { name: "Mock collection" } },
+        clothing: {
+          jacket: {
+            id: "jacket",
+            name: "Mock Jacket",
+            type: "Outerwear",
+            color: "Blue",
+            characters: ["Lucia"],
+            price: 100,
+            image: "images/outfits/Jason/SaasBee-fit-jason/Topolski 15 Jersey (Black & Gray).webp"
+          }
+        },
+        hairstyles: {
+          haircut: {
+            id: "haircut",
+            name: "Mock Hair",
+            type: "Hairstyle",
+            price: 50,
+            image: "images/hairstyles/90s Preppy.webp"
+          },
+          makeup: {
+            id: "makeup",
+            name: "Mock Makeup",
+            type: "Makeup",
+            price: 30,
+            image: "images/hairstyles/90s Preppy.webp"
+          }
+        },
+        tattoos: {
+          known_tattoo: {
+            id: "known_tattoo",
+            name: "Mock priced tattoo",
+            type: "Tattoo",
+            body_area: "Mock area",
+            price: 20,
+            characters: ["Lucia"],
+            store_ids: { store_1: true },
+            image: "images/clothing/Lucia/otwpetal-fit-lucia/ Chrome Devil Heart-tattoo.webp"
+          },
+          unknown_tattoo: {
+            id: "unknown_tattoo",
+            name: "Mock unpriced tattoo",
+            type: "Tattoo",
+            price: null,
+            characters: ["Lucia"],
+            image: "images/clothing/Lucia/otwpetal-fit-lucia/ Chrome Devil Heart-tattoo.webp"
+          }
+        },
+        stores: { store_1: { id: "store_1", name: "Mock Store" } }
+      };
+      const clone = (value) => JSON.parse(JSON.stringify(value));
+      const writes = [];
+      const readRequests = [];
+      const deniedReads = new Set();
+      const deniedWrites = new Set();
+      let generatedId = 0;
+      const getAll = async (node) => {
+        readRequests.push(node);
+        if (deniedReads.has(node)) {
+          const error = new Error("Permission denied");
+          error.code = "PERMISSION_DENIED";
+          throw error;
+        }
+        return clone(data[node] || {});
+      };
+      const getRecord = async (node, id) => clone(data[node]?.[id] || null);
+      globalThis.__mockGetRecord = getRecord;
+      const createRecord = async (node, record) => {
+        const id = `mock_${node}_${++generatedId}`;
+        data[node][id] = { ...clone(record), id };
+        writes.push({ node, id, data: clone(record) });
+        return id;
+      };
+      const updateRecord = async (node, id, record) => {
+        if (deniedWrites.has(node)) {
+          const error = new Error("Permission denied");
+          error.code = "PERMISSION_DENIED";
+          throw error;
+        }
+        data[node][id] = { ...data[node][id], ...clone(record) };
+      };
+      const validateRelationships = async (node, record) => {
+        const fields = {
+          outfits: [
+            ["category_ids", "categories"],
+            ["clothing_ids", "clothing"],
+            ["hairstyle_ids", "hairstyles"],
+            ["tattoo_ids", "tattoos"]
+          ],
+          tattoos: [["store_ids", "stores"]],
+          hairstyles: [["store_ids", "stores"]],
+          clothing: [["store_ids", "stores"]]
+        }[node] || [];
+        return fields.flatMap(([field, target]) => {
+          const value = record[field] || {};
+          const ids = Array.isArray(value) ? value : Object.keys(value);
+          return ids.filter((id) => !data[target][id]).map((id) => ({ field, id, node: target }));
+        });
+      };
+      const observeAuth = (callback) => {
+        globalThis.__cmsReady = callback({ uid: "mock-admin" });
+      };
+      const stubs = {
+        observeAuth,
+        isAdministrator: () => true,
+        logout: async () => {},
+        getAll,
+        getRecord,
+        createRecord,
+        updateRecord,
+        deleteRecord: async () => {},
+        canDeleteRecord: async () => true,
+        keyedIds: (values) => Object.fromEntries(values.map((value) => [value, true])),
+        validateRelationships,
+        writeRecordsBatch: async () => {},
+        updateStoreAssociationsBatch: async () => {},
+        RECORD_UPDATE_BATCH_SIZE: 250,
+        IMPORT_NODES: ["outfits", "clothing", "hairstyles", "tattoos", "stores", "categories"],
+        IMPORT_BATCH_SIZE: 250,
+        analyzeImport: async () => {},
+        getImportSummary: () => ({}),
+        selectImportEntries: () => [],
+        getImportErrorLabel: () => "",
+        calculateOutfitPrices,
+        outfitItemPrice,
+        imagePreviewSource,
+        initRollingCtas,
+        setRollingCtaText,
+        bindImageEditor,
+        imageAdjustmentStyle,
+        normalizeImageAdjustment,
+        imageSource
+      };
+      const source = (await (await fetch("js/admin.js")).text())
+        .replace(/^import\b[\s\S]*?;\s*/gm, "");
+      const names = Object.keys(stubs);
+      const values = Object.values(stubs);
+      new Function(...names, `${source}\nglobalThis.__cmsApi = { renderSection, showForm, recalculateAffectedOutfits, recordsCache };`)(...values);
+      await globalThis.__cmsReady;
+      check("CMS initializes its dashboard without requesting tattoos",
+        document.querySelector("#cms-content h1")?.textContent === "Overview" &&
+          document.querySelector(".stats-grid dt")?.textContent === "Total outfits" &&
+          !readRequests.includes("tattoos"));
+
+      data.categories.collection = {
+        id: "collection", name: "Mock collection", slug: "mock-collection",
+        featured: true, display_order: 0, image: "images/outfits/Lucia/otwpetal-fit.jpg"
+      };
+      await globalThis.__cmsApi.showForm("categories");
+      check("new record uses the rolling SAVE button",
+        [...document.querySelectorAll('#record-form button[type="submit"] .cta-roll__layer')]
+          .every((layer) => layer.textContent === "SAVE") &&
+        document.querySelectorAll('#record-form button[type="submit"] .cta-roll__layer').length === 2);
+      await globalThis.__cmsApi.showForm("categories", data.categories.collection);
+      check("existing record uses the rolling SAVE button",
+        [...document.querySelectorAll('#record-form button[type="submit"] .cta-roll__layer')]
+          .every((layer) => layer.textContent === "SAVE") &&
+        document.querySelectorAll('#record-form button[type="submit"] .cta-roll__layer').length === 2);
+      document.querySelector("[data-adjust-image]").click();
+      await waitForImage(document.querySelector(".image-adjust__image"));
+      for (const [id, value] of [["image-position-x", "70"], ["image-position-y", "25"], ["image-scale", "1.5"], ["image-fit", "contain"]]) {
+        const control = document.getElementById(id);
+        control.value = value;
+        control.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      document.querySelector("[data-image-apply]").click();
+      check("applied adjustment updates the form preview",
+        document.querySelector("#image-preview").style.getPropertyValue("--image-x") === "70%" &&
+        document.querySelector("#image-preview").style.getPropertyValue("--image-fit") === "contain" &&
+        document.querySelector("#cms-status").textContent.includes("Select SAVE") &&
+        document.querySelector("[data-image-feedback]").textContent.includes("Select SAVE"));
+      document.querySelector("[data-adjust-image]").click();
+      document.querySelector("[data-image-reset]").click();
+      document.querySelector("[data-image-cancel]").click();
+      check("cancel discards image adjustment edits",
+        document.querySelector("#image-preview").style.getPropertyValue("--image-scale") === "1.5");
+      deniedWrites.add("categories");
+      document.querySelector("#record-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      check("rejected category adjustments report a rules error without losing edits",
+        document.querySelector("#cms-status").textContent.includes("deployed category rules") &&
+        document.querySelector("#cms-status").textContent.includes("saving category") &&
+        !document.querySelector("[data-form-error]").hidden &&
+        document.querySelector("[data-form-error]").textContent.includes("deployed category rules") &&
+        document.querySelector("#image-preview").style.getPropertyValue("--image-scale") === "1.5" &&
+        data.categories.collection.image_scale === undefined);
+      deniedWrites.delete("categories");
+      document.querySelector("#record-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      for (let attempt = 0; attempt < 100 && data.categories.collection.image_scale !== 1.5; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      check("collection adjustment persists without changing its image path",
+        data.categories.collection.image_position_x === 70 &&
+        data.categories.collection.image_position_y === 25 &&
+        data.categories.collection.image_scale === 1.5 &&
+        data.categories.collection.image_fit === "contain" &&
+        data.categories.collection.image === "images/outfits/Lucia/otwpetal-fit.jpg");
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      check("record save reports success after returning to the list",
+        document.querySelector("#cms-status").textContent.includes("image adjustments saved successfully"));
+      await globalThis.__cmsApi.showForm("categories", await getRecord("categories", "collection"));
+      document.querySelector("[data-adjust-image]").click();
+      check("saved collection adjustment is restored when reopened",
+        document.querySelector("#image-position-x").value === "70" &&
+        document.querySelector("#image-position-y").value === "25" &&
+        document.querySelector("#image-scale").value === "1.5" &&
+        document.querySelector("#image-fit").value === "contain");
+      document.querySelector("[data-image-cancel]").click();
+
+      data.outfits.mock_published = {
+        id: "mock_published", name: "Published mock", character: "Lucia", published: true,
+        image: "images/outfits/Lucia/otwpetal-fit.jpg", source_id: "original-source",
+        clothing_ids: { jacket: true }, hairstyle_ids: { haircut: true }, tattoo_ids: { known_tattoo: true }
+      };
+      await globalThis.__cmsApi.showForm("outfits", await getRecord("outfits", "mock_published"));
+      document.querySelector("[data-adjust-image]").click();
+      await waitForImage(document.querySelector(".image-adjust__image"));
+      for (const [id, value] of [["image-position-x", "35"], ["image-position-y", "65"], ["image-scale", "1.5"], ["image-fit", "contain"]]) {
+        const control = document.getElementById(id);
+        control.value = value;
+        control.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      document.querySelector("[data-image-apply]").click();
+      document.querySelector('[name="publish_state"][value="draft"]').click();
+      for (let attempt = 0; attempt < 100 && data.outfits.mock_published.image_scale !== 1.5; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      check("saving a published outfit adjustment preserves its status and relationships",
+        data.outfits.mock_published.image_position_x === 35 &&
+        data.outfits.mock_published.image_position_y === 65 &&
+        data.outfits.mock_published.image_scale === 1.5 &&
+        data.outfits.mock_published.image_fit === "contain" &&
+        data.outfits.mock_published.published === true &&
+        data.outfits.mock_published.source_id === "original-source" &&
+        data.outfits.mock_published.clothing_ids.jacket &&
+        data.outfits.mock_published.hairstyle_ids.haircut &&
+        data.outfits.mock_published.tattoo_ids.known_tattoo);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      await globalThis.__cmsApi.showForm("outfits", await getRecord("outfits", "mock_published"));
+      document.querySelector("[data-adjust-image]").click();
+      check("saved outfit adjustment is restored from a fresh record read",
+        document.querySelector("#image-position-x").value === "35" &&
+        document.querySelector("#image-position-y").value === "65" &&
+        document.querySelector("#image-scale").value === "1.5" &&
+        document.querySelector("#image-fit").value === "contain");
+      document.querySelector("[data-image-cancel]").click();
+
+      for (const [node, id] of [["clothing", "jacket"], ["hairstyles", "haircut"], ["tattoos", "known_tattoo"]]) {
+        data[node][id].source_id = "original-source";
+        data[node][id].unrelated_metadata = "preserved";
+        const before = clone(data[node][id]);
+        await globalThis.__cmsApi.showForm(node, await getRecord(node, id));
+        document.querySelector("[data-adjust-image]").click();
+        await waitForImage(document.querySelector(".image-adjust__image"));
+        for (const [controlId, value] of [["image-position-x", "35"], ["image-position-y", "65"], ["image-scale", "1.8"], ["image-fit", "contain"]]) {
+          const control = document.getElementById(controlId);
+          control.value = value;
+          control.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        document.querySelector("[data-image-apply]").click();
+        check(`${node} adjustment updates preview immediately`,
+          document.querySelector("#image-preview").style.getPropertyValue("--image-scale") === "1.8");
+        document.querySelector("#record-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+        for (let attempt = 0; attempt < 100 && !document.querySelector("#cms-status").textContent.includes("saved successfully"); attempt += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        const saved = await getRecord(node, id);
+        check(`${node} saves adjustment and preserves original image and source fields`,
+          saved.image_position_x === 35 && saved.image_position_y === 65 &&
+          saved.image_scale === 1.8 && saved.image_fit === "contain" &&
+          saved.image === before.image && saved.name === before.name && saved.price === before.price &&
+          saved.source_id === before.source_id && saved.unrelated_metadata === "preserved");
+        await globalThis.__cmsApi.showForm(node, saved);
+        document.querySelector("[data-adjust-image]").click();
+        check(`${node} restores saved adjustment after a fresh record read`,
+          document.querySelector("#image-position-x").value === "35" &&
+          document.querySelector("#image-position-y").value === "65" &&
+          document.querySelector("#image-scale").value === "1.8" &&
+          document.querySelector("#image-fit").value === "contain");
+        document.querySelector("[data-image-cancel]").click();
+      }
+
+      await globalThis.__cmsApi.showForm("clothing", data.clothing.jacket);
+      const clothingImage = document.querySelector("#image-preview");
+      check("clothing image URL accepts repository-relative paths", document.querySelector("#image").type === "text");
+      await waitForImage(clothingImage);
+
+      await globalThis.__cmsApi.showForm("hairstyles", data.hairstyles.haircut);
+      await waitForImage(document.querySelector("#image-preview"));
+      await globalThis.__cmsApi.showForm("hairstyles", data.hairstyles.makeup);
+      check("Makeup is a valid grooming type", document.querySelector("#type").value === "Makeup");
+      check("Makeup type is available in the grooming form",
+        [...document.querySelector("#type").options].some((option) => option.value === "Makeup"));
+      await globalThis.__cmsApi.renderSection("hair_grooming");
+      check("Makeup is available as a grooming catalogue filter",
+        [...document.querySelector("#filter-type").options].some((option) => option.value === "Makeup"));
+
+      await globalThis.__cmsApi.renderSection("tattoos");
+      check("tattoo management list renders mock records",
+        document.querySelector("#record-list").textContent.includes("Mock priced tattoo"));
+      await globalThis.__cmsApi.showForm("tattoos", data.tattoos.known_tattoo);
+      check("tattoo form exposes type and body area",
+        Boolean(document.querySelector("#type") && document.querySelector("#body_area")));
+      check("tattoo form supports existing store associations",
+        document.querySelector('[name="store_ids"][value="store_1"]')?.checked === true);
+      await waitForImage(document.querySelector("#image-preview"));
+      await globalThis.__cmsApi.renderSection("stores");
+      check("store management reports tattoo associations",
+        document.querySelector("#record-list").textContent.includes("1 tattoos"));
+      await globalThis.__cmsApi.renderSection("store_assignments");
+      check("bulk store assignment includes tattoos",
+        [...document.querySelector("#store-assignment-node").options]
+          .some((option) => option.value === "tattoos"));
+
+      const originalOutfits = data.outfits;
+      data.outfits = {};
+      for (let index = 0; index < 55; index += 1) {
+        data.outfits[`filter_jason_${index}`] = {
+          name: `Filter Jason ${String(index).padStart(2, "0")}`,
+          character: index === 0 ? " jAsOn " : "Jason",
+          published: true, total_price: 55 - index, updated_at: index
+        };
+      }
+      data.outfits.filter_lucia = { name: "Filter Lucia", character: "LUCIA ", published: true };
+      data.outfits.filter_lucia_draft = { name: "Filter Lucia draft", character: "Lucia", published: false };
+      data.outfits.filter_missing = { name: "Filter missing", published: false };
+      data.outfits.filter_unknown = { name: "Filter unknown", character: "Other", published: false };
+      data.outfits.filter_blank = { name: "Filter blank", character: "  ", published: false };
+      data.outfits.filter_number = { name: "Filter number", character: 123, published: false };
+      delete globalThis.__cmsApi.recordsCache.outfits;
+      await globalThis.__cmsApi.renderSection("outfits");
+      const setFilter = (selector, value, event = "change") => {
+        const element = document.querySelector(selector);
+        element.value = value;
+        element.dispatchEvent(new Event(event, { bubbles: true }));
+      };
+      const count = () => document.querySelector("#record-count").textContent;
+      const page = () => document.querySelector("#page-indicator").textContent;
+      const next = () => document.querySelector("#next-page").click();
+      check("outfit character filter offers All, Jason, Lucia and Unknown",
+        [...document.querySelector("#filter-character").options].map((option) => option.textContent).join(",") ===
+          "All,Jason,Lucia,Unknown" && count() === "61 matching records");
+      check("each outfit filter label is grouped directly above its control",
+        [...document.querySelectorAll(".library-toolbar select")].every((select) =>
+          select.parentElement.classList.contains("form-field") &&
+          select.previousElementSibling?.htmlFor === select.id));
+      next();
+      setFilter("#filter-character", "jason");
+      check("Jason matches case and whitespace variants and resets pagination",
+        count() === "55 matching records" && page() === "Page 1 of 2");
+      next();
+      setFilter("#filter-published", "true");
+      check("publishing filter resets pagination with multiple pages of matches", page() === "Page 1 of 2");
+      next();
+      setFilter("#filter-sort", "price-asc");
+      check("sort resets pagination and orders matching outfits",
+        page() === "Page 1 of 2" &&
+        document.querySelector(".studio-outfit-card h2")?.textContent.includes("Filter Jason 54"));
+      next();
+      setFilter("#record-search", "Filter Jason", "input");
+      check("search resets pagination while composing with character, status and sort",
+        page() === "Page 1 of 2" && count() === "55 matching records" &&
+        document.querySelector(".studio-outfit-card h2")?.textContent.includes("Filter Jason 54"));
+      setFilter("#record-search", "", "input");
+      setFilter("#filter-character", "lucia");
+      check("Lucia and publishing filters compose",
+        count() === "1 matching record" && document.querySelector("#record-list").textContent.includes("Filter Lucia"));
+      setFilter("#filter-published", "");
+      check("Lucia includes published and draft outfits", count() === "2 matching records");
+      setFilter("#filter-character", "unknown");
+      check("Unknown matches missing, blank, unrecognized and non-string values",
+        count() === "4 matching records" && !document.querySelector("#record-list").textContent.includes("Filter Lucia"));
+      setFilter("#filter-character", "");
+      check("All restores every outfit", count() === "61 matching records");
+      data.outfits = originalOutfits;
+
+      data.outfits.mock_grid = {
+        id: "mock_grid",
+        name: "Visual mock outfit",
+        character: "Lucia",
+        category_ids: { collection: true },
+        featured: true,
+        published: false,
+        total_price: null
+      };
+      delete globalThis.__cmsApi.recordsCache.outfits;
+      await globalThis.__cmsApi.renderSection("outfits");
+      const visualOutfitCard = [...document.querySelectorAll(".studio-outfit-card")]
+        .find((card) => card.textContent.includes("Visual mock outfit"));
+      check("outfit manager renders an image-led grid and preserves incomplete prices",
+        visualOutfitCard?.textContent.includes("Price incomplete") &&
+          visualOutfitCard?.textContent.includes("No image") &&
+          !visualOutfitCard?.textContent.includes("$0.00"));
+      document.querySelector('[data-outfit-view="table"]').click();
+      check("outfit manager switches to compact table view",
+        Boolean(document.querySelector("#record-list table")) &&
+          document.querySelector("#record-list").textContent.includes("Visual mock outfit"));
+      document.querySelector('[data-outfit-view="grid"]').click();
+      await globalThis.__cmsApi.showForm("outfits", {
+        character: "Lucia",
+        image: "images/outfits/Lucia/otwpetal-fit.jpg"
+      });
+      check("outfit SAVE retains draft submission and distinct publish action",
+        [...document.querySelectorAll('[name="publish_state"][value="draft"] .cta-roll__layer')]
+          .every((layer) => layer.textContent === "SAVE") &&
+        document.querySelectorAll('[name="publish_state"][value="draft"] .cta-roll__layer').length === 2 &&
+        document.querySelector('[name="publish_state"][value="published"] .cta-roll__layer')?.textContent === "Publish outfit");
+      await waitForImage(document.querySelector("#image-preview"));
+      document.querySelector("[data-adjust-image]").click();
+      await waitForImage(document.querySelector(".image-adjust__image"));
+      const zoom = document.querySelector("#image-scale");
+      zoom.value = "1.4";
+      zoom.dispatchEvent(new Event("input", { bubbles: true }));
+      document.querySelector("[data-image-apply]").click();
+      for (const path of ["images/outfits/Lucia/otwpetal-fit.jpg", "images/outfits/Jason/SaasBee-fit-jason.jpg"]) {
+        document.querySelector("[data-gallery-add]").click();
+        const input = document.querySelector("[data-gallery-row]:last-child [data-gallery-source]");
+        input.value = path;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      const galleryImages = [...document.querySelectorAll("#gallery-previews img")];
+      check("multiple gallery paths produce previews", galleryImages.length === 2);
+      for (const image of galleryImages) await waitForImage(image);
+      document.querySelector('[data-gallery-row="1"] [data-gallery-action="adjust"]').click();
+      await waitForImage(document.querySelector(".image-adjust__image"));
+      for (const [id, value] of [["image-position-x", "35"], ["image-position-y", "65"], ["image-scale", "1.5"], ["image-fit", "contain"]]) {
+        const control = document.getElementById(id);
+        control.value = value;
+        control.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      document.querySelector("[data-image-apply]").click();
+      document.querySelector('[data-gallery-row="1"] [data-gallery-action="up"]').click();
+      check("gallery reorder retains the adjustment with its image",
+        document.querySelector('[data-gallery-row="0"] [data-gallery-source]').value.includes("SaasBee") &&
+        document.querySelector('[data-gallery-row="0"] img').style.getPropertyValue("--image-scale") === "1.5" &&
+        document.querySelector('[data-gallery-row="0"] img').style.getPropertyValue("--image-fit") === "contain");
+      const replacement = document.querySelector('[data-gallery-row="1"] [data-gallery-source]');
+      replacement.value = "images/outfits/Jason/SaasBee-fit-jason.jpg";
+      replacement.dispatchEvent(new Event("input", { bubbles: true }));
+      await waitForImage(replacement.closest("[data-gallery-row]").querySelector("img"));
+      check("gallery images can be replaced without affecting other entries",
+        replacement.closest("[data-gallery-row]").querySelector("img").getAttribute("src").includes("SaasBee") &&
+        document.querySelector('[data-gallery-row="0"] img').style.getPropertyValue("--image-scale") === "1.5");
+      check("outfit form has tattoo selection and no store picker",
+        Boolean(document.querySelector('[data-relation-field="tattoo_ids"]')) &&
+          !document.querySelector("#record-form [data-store-picker]"));
+      check("outfit editor supports creator attribution and source URL",
+        Boolean(document.querySelector("#creator") &&
+          document.querySelector("#attribution") &&
+          document.querySelector("#source_url")));
+
+      async function selectItem(field, query, id, checked) {
+        const search = document.querySelector(`#${field}-search`);
+        search.value = query;
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+        const checkbox = document.querySelector(`#${field}-results [data-select-id="${id}"]`);
+        check(`search finds ${id}`, Boolean(checkbox));
+        checkbox.checked = checked;
+        checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+
+      await selectItem("clothing_ids", "Mock Jacket", "jacket", true);
+      const clothingPicker = document.querySelector('[data-relation-field="clothing_ids"]');
+      const clothingSearch = clothingPicker.querySelector('input[type="search"]');
+      clothingSearch.value = "blue";
+      clothingSearch.dispatchEvent(new Event("input", { bubbles: true }));
+      clothingPicker.querySelector("[data-picker-type]").value = "Outerwear";
+      clothingPicker.querySelector("[data-picker-type]").dispatchEvent(new Event("change", { bubbles: true }));
+      clothingPicker.querySelector("[data-picker-character]").value = "Lucia";
+      clothingPicker.querySelector("[data-picker-character]").dispatchEvent(new Event("change", { bubbles: true }));
+      check("clothing search combines colour, category and character without losing selection",
+        Boolean(clothingPicker.querySelector('[data-select-id="jacket"]:checked')) &&
+        Boolean(clothingPicker.querySelector('[data-remove-id="jacket"]')));
+      clothingPicker.querySelector("[data-picker-character]").value = "Jason";
+      clothingPicker.querySelector("[data-picker-character]").dispatchEvent(new Event("change", { bubbles: true }));
+      check("changing compatibility filters retains selected clothing",
+        !clothingPicker.querySelector('[data-select-id="jacket"]') &&
+        Boolean(clothingPicker.querySelector('[data-remove-id="jacket"]')));
+      await selectItem("hairstyle_ids", "Mock Hair", "haircut", true);
+      await selectItem("hairstyle_ids", "Mock Makeup", "makeup", true);
+      await selectItem("tattoo_ids", "Mock priced", "known_tattoo", true);
+      check("makeup is costed separately from hair and grooming",
+        document.querySelector("#hair-subtotal").textContent === "$50.00" &&
+          document.querySelector("#makeup-subtotal").textContent === "$30.00");
+      check("complete outfit cost includes makeup and tattoo prices",
+        document.querySelector("#total-outfit-price").textContent === "$200.00");
+      await waitForImage(document.querySelector('[data-relation-field="tattoo_ids"] .selected-records img'));
+      const selectedImage = document.querySelector('[data-relation-field="tattoo_ids"] .selected-records img');
+      const selectedFallback = selectedImage.nextElementSibling;
+      check("loaded picker images hide the placeholder",
+        selectedFallback.hidden && getComputedStyle(selectedFallback).display === "none");
+      selectedImage.dispatchEvent(new Event("error"));
+      check("failed picker images show the placeholder",
+        selectedImage.hidden && !selectedFallback.hidden && getComputedStyle(selectedFallback).display !== "none");
+      selectedImage.dispatchEvent(new Event("load"));
+      check("successful picker image loads restore the image",
+        !selectedImage.hidden && selectedFallback.hidden && getComputedStyle(selectedFallback).display === "none");
+
+      await selectItem("tattoo_ids", "Mock unpriced", "unknown_tattoo", true);
+      check("unknown tattoo cost remains incomplete",
+        document.querySelector("#tattoo-subtotal").textContent.includes("Incomplete") &&
+          document.querySelector("#total-outfit-price").textContent.includes("Incomplete"));
+
+      document.querySelector("#name").value = "Mock outfit";
+      document.querySelector("#character").value = "Lucia";
+      const writesBeforePreview = writes.length;
+      document.querySelector('[data-action="preview"]').click();
+      const previewText = document.querySelector("#outfit-preview-content").textContent;
+      check("outfit preview uses unsaved values and preserves unknown prices",
+        document.querySelector("#outfit-preview-dialog").open &&
+          previewText.includes("Mock outfit") &&
+          previewText.includes("Price incomplete") &&
+          !previewText.includes("$0.00") &&
+          writes.length === writesBeforePreview);
+      const previewGalleryImage = document.querySelector(".outfit-preview__thumbnails img");
+      const previewGalleryFrame = previewGalleryImage.parentElement.getBoundingClientRect();
+      check("outfit preview applies individual gallery adjustments",
+        previewGalleryImage.style.getPropertyValue("--image-scale") === "1.5" &&
+        Math.abs(previewGalleryImage.getBoundingClientRect().width / previewGalleryFrame.width - 1.5) < 0.02);
+      const componentImage = document.querySelector(".outfit-preview__component-image img");
+      await waitForImage(componentImage);
+      check("loaded preview images hide the placeholder",
+        componentImage.nextElementSibling.hidden &&
+          getComputedStyle(componentImage.nextElementSibling).display === "none");
+      document.querySelector("[data-preview-close]").click();
+
+      const form = document.querySelector("#record-form");
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      for (let attempt = 0; attempt < 100 && writes.length === 0; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      const outfitWrite = writes.find((entry) => entry.node === "outfits");
+      check("outfit saves tattoo relationship and incomplete price as null",
+        outfitWrite?.data.tattoo_ids.known_tattoo &&
+          outfitWrite?.data.tattoo_ids.unknown_tattoo &&
+          outfitWrite?.data.tattoo_price === null &&
+        outfitWrite?.data.makeup_price === 30 &&
+          outfitWrite?.data.total_price === null &&
+          outfitWrite?.data.published === false &&
+          outfitWrite?.data.image_scale === 1.4 &&
+          outfitWrite?.data.gallery_images[0].includes("SaasBee") &&
+          outfitWrite?.data.gallery_image_adjustments[0].image_scale === 1.5 &&
+          outfitWrite?.data.gallery_image_adjustments[0].image_position_x === 35 &&
+          outfitWrite?.data.gallery_image_adjustments[0].image_position_y === 65 &&
+          outfitWrite?.data.gallery_image_adjustments[0].image_fit === "contain");
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      await globalThis.__cmsApi.showForm("outfits", await getRecord("outfits", outfitWrite.id));
+      document.querySelector("[data-adjust-image]").click();
+      check("outfit adjustment is restored from a fresh record read",
+        document.querySelector("#image-scale").value === "1.4");
+      document.querySelector("[data-image-cancel]").click();
+
+      document.querySelector("[data-gallery-add]").click();
+      const badGalleryInput = document.querySelector("[data-gallery-row]:last-child [data-gallery-source]");
+      badGalleryInput.value = "images/no-such-image.webp";
+      badGalleryInput.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((resolve) => {
+        const image = badGalleryInput.closest("[data-gallery-row]").querySelector("img");
+        if (image.complete) resolve();
+        else image.addEventListener("error", resolve, { once: true });
+      });
+      check("missing gallery images show an error and block saving",
+        !badGalleryInput.validity.valid &&
+        badGalleryInput.closest("[data-gallery-row]").textContent.includes("Unable to load"));
+      document.querySelector('[data-gallery-row]:last-child [data-gallery-action="remove"]').click();
+
+      const mode = document.querySelector("#pricing-mode");
+      mode.value = "manual";
+      mode.dispatchEvent(new Event("change", { bubbles: true }));
+      for (const [field, id, amount] of [
+        ["clothing_ids", "jacket", "125"],
+        ["hairstyle_ids", "haircut", "55"],
+        ["hairstyle_ids", "makeup", "35"],
+        ["tattoo_ids", "known_tattoo", "25"],
+        ["tattoo_ids", "unknown_tattoo", "10"]
+      ]) {
+        const row = document.querySelector(`[data-relation-field="${field}"] [data-edit-item-price="${id}"]`);
+        row.click();
+        const input = document.querySelector(`[data-relation-field="${field}"] [data-item-price="${id}"]`);
+        input.value = amount;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      check("manual item prices recalculate totals without changing catalogue prices",
+        document.querySelector("#total-outfit-price").textContent === "$250.00" &&
+        data.clothing.jacket.price === 100 && data.hairstyles.haircut.price === 50 &&
+        data.tattoos.unknown_tattoo.price === null);
+      for (const [key, value] of [["clothing", "300"], ["total", "500"]]) {
+        const input = document.querySelector(`[data-subtotal-override="${key}"]`);
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      const jacketOverride = document.querySelector('[data-item-price="jacket"]');
+      jacketOverride.value = "150";
+      jacketOverride.dispatchEvent(new Event("input", { bubbles: true }));
+      check("explicit subtotal and total overrides remain fixed after item edits",
+        document.querySelector("#clothing-subtotal").textContent === "$300.00" &&
+        document.querySelector("#total-outfit-price").textContent === "$500.00");
+      await waitForImage(document.querySelector('[data-gallery-row="0"] img'));
+      document.querySelector('[data-gallery-row="0"] [data-gallery-action="main"]').click();
+      await waitForImage(document.querySelector("#image-preview"));
+      check("promoting a gallery image retains the old main image and both adjustments",
+        document.querySelector("#image").value.includes("SaasBee") &&
+        document.querySelector("#image-preview").style.getPropertyValue("--image-scale") === "1.5" &&
+        document.querySelector('[data-gallery-row="0"] img').style.getPropertyValue("--image-scale") === "1.4");
+      for (const image of document.querySelectorAll("#gallery-previews img")) await waitForImage(image);
+      document.querySelector("#record-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      for (let attempt = 0; attempt < 100 && data.outfits[outfitWrite.id].total_price !== 500; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      const manuallySaved = await getRecord("outfits", outfitWrite.id);
+      globalThis.__testSavedManualOutfit = clone(manuallySaved);
+      check("manual prices and reordered gallery persist without changing the outfit ID",
+        manuallySaved.id === outfitWrite.id && manuallySaved.pricing_mode === "manual" &&
+        manuallySaved.price_overrides.clothing_ids.jacket === 150 &&
+        manuallySaved.price_overrides.tattoo_ids.unknown_tattoo === 10 &&
+        manuallySaved.price_overrides.subtotals.clothing === 300 &&
+        manuallySaved.total_price === 500 &&
+        manuallySaved.gallery_image_adjustments[0].image_scale === 1.4);
+      data.clothing.jacket.price = 175;
+      delete globalThis.__cmsApi.recordsCache.clothing;
+      delete globalThis.__cmsApi.recordsCache.outfits;
+      await globalThis.__cmsApi.recalculateAffectedOutfits("clothing", "jacket");
+      check("catalogue price changes do not replace manual outfit overrides",
+        data.outfits[outfitWrite.id].clothing_price === 300 &&
+        data.outfits[outfitWrite.id].total_price === 500);
+      data.clothing.jacket.price = 100;
+      delete globalThis.__cmsApi.recordsCache.clothing;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      await globalThis.__cmsApi.showForm("outfits", await getRecord("outfits", outfitWrite.id));
+      check("manual prices and gallery adjustments restore on reopening",
+        document.querySelector("#pricing-mode").value === "manual" &&
+        document.querySelector('[data-item-price="jacket"]').value === "150" &&
+        document.querySelector('[data-subtotal-override="total"]').value === "500" &&
+        document.querySelector('[data-gallery-row="0"] img').style.getPropertyValue("--image-scale") === "1.4");
+      document.querySelector('[data-reset-item-price="jacket"]').click();
+      check("resetting an item returns it to its catalogue price",
+        document.querySelector('[data-item-price="jacket"]').value === "");
+      document.querySelector("#pricing-mode").value = "automatic";
+      document.querySelector("#pricing-mode").dispatchEvent(new Event("change", { bubbles: true }));
+      check("automatic pricing clears overrides and preserves unknown prices",
+        document.querySelector("#total-outfit-price").textContent.includes("Incomplete"));
+      for (const image of document.querySelectorAll("#gallery-previews img")) await waitForImage(image);
+      document.querySelector("#record-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      for (let attempt = 0; attempt < 100 && data.outfits[outfitWrite.id].pricing_mode !== "automatic"; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      check("automatic mode clears persisted outfit-specific overrides",
+        data.outfits[outfitWrite.id].pricing_mode === "automatic" &&
+        data.outfits[outfitWrite.id].price_overrides === null &&
+        data.outfits[outfitWrite.id].total_price === null);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      deniedReads.add("tattoos");
+      delete globalThis.__cmsApi.recordsCache.tattoos;
+      await globalThis.__cmsApi.renderSection("outfits");
+      check("outfits remain accessible when tattoo reads are denied",
+        document.querySelector("#record-search") &&
+          document.querySelector("#cms-status").textContent.includes("optional tattoos data"));
+      await globalThis.__cmsApi.renderSection("stores");
+      check("store usage does not report denied tattoo counts as zero",
+        document.querySelector("#record-list").textContent.includes("Unavailable tattoos"));
+      await globalThis.__cmsApi.renderSection("clothing");
+      check("unrelated authorized catalogue sections still load",
+        document.querySelector("#record-list").textContent.includes("Mock Jacket"));
+      document.querySelector('[data-section="tattoos"]').click();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      check("denied tattoo section reports a rule/schema error",
+        document.querySelector("#cms-status").textContent.includes("Firebase denied access to tattoos") &&
+          document.querySelector("#cms-status").textContent.includes("local tattoos schema"));
+      await globalThis.__cmsApi.renderSection("outfits");
+      await globalThis.__cmsApi.showForm("outfits", { character: "Lucia" });
+      check("outfit editor remains available without tattoo read access",
+        Boolean(document.querySelector("#record-form")) &&
+          document.querySelector("#cms-status").textContent.includes("optional tattoos data"));
+      const writesBeforeBlockedTattooSave = writes.length;
+      await globalThis.__cmsApi.showForm("outfits", {
+        character: "Lucia",
+        tattoo_ids: { known_tattoo: true }
+      });
+      document.querySelector("#name").value = "Blocked mock outfit";
+      document.querySelector("#character").value = "Lucia";
+      document.querySelector("#record-form").dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true })
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      check("outfit tattoo relationships are not saved without read authorization",
+        writes.length === writesBeforeBlockedTattooSave &&
+          document.querySelector("#cms-status").textContent.includes("saving outfit tattoo relationships"));
+
+      const failed = assertions.filter((assertion) => !assertion.passed);
+      document.querySelector("#results").textContent =
+        `Passed ${assertions.length} CMS mock-data assertions.`;
+      if (failed.length) throw new Error(failed.map((item) => item.name).join("; "));
+    } catch (error) {
+      document.querySelector("#results").textContent =
+        `Failed after ${assertions.length} assertions: ${error.message}`;
+      throw error;
+    }
+  </script>
+</body>
+</html>

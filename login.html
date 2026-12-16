@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Login - Vice City Drip</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="css/cms-base.css">
+  <link rel="stylesheet" href="css/studio.css">
+  <link rel="stylesheet" href="css/login.css">
+</head>
+<body class="login-page">
+  <main class="login-shell">
+    <section class="login-panel" aria-labelledby="login-heading">
+      <a class="login-brand" href="index.html">Vice City Drip</a>
+      <div class="login-card">
+      <h1 id="login-heading">Welcome to the studio.</h1>
+      <p class="login-description">Manage your outfits, collections and fashion archive.</p>
+      <form id="login-form" method="post" action="">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="email" required>
+
+        <label for="password">Password</label>
+        <div class="password-control">
+          <input id="password" type="password" autocomplete="current-password" required>
+          <button id="password-toggle" type="button" aria-controls="password" aria-pressed="false" aria-label="Show password"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+        </div>
+
+        <button class="cta-animated" id="login-button" type="submit">Sign In</button>
+      </form>
+      <p id="login-message" role="alert" aria-live="polite"></p>
+      <p class="login-footer"><a href="index.html">Return to Website</a></p>
+      </div>
+    </section>
+    <aside class="login-gallery" aria-label="Outfit photography gallery">
+      <div class="login-gallery__viewport" id="login-gallery" aria-hidden="true"></div>
+      <button class="login-gallery__toggle" id="gallery-motion-toggle" type="button" aria-pressed="false" aria-label="Pause gallery"><i class="fa-solid fa-pause" aria-hidden="true"></i><span>Pause gallery</span></button>
+    </aside>
+  </main>
+  <script type="module" src="js/login-gallery.mjs"></script>
+  <script type="module" src="js/login.js"></script>
+</body>
+</html>

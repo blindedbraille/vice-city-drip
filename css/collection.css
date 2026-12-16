@@ -1,0 +1,357 @@
+.archive-header {
+  padding-block: clamp(56px, 8vw, 110px) 36px;
+}
+
+.archive-header__row {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.archive-count {
+  margin: 0;
+  color: var(--vcd-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.archive-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 36px 0 24px;
+  padding-block: 14px;
+  border-top: 1px solid var(--vcd-border);
+  border-bottom: 1px solid var(--vcd-border);
+}
+
+.archive-search {
+  display: flex;
+  width: min(360px, 50%);
+  align-items: center;
+  gap: 10px;
+}
+
+.archive-search input,
+.search-page__form input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-bottom: 1px solid var(--vcd-border);
+  border-radius: 0;
+  padding: 10px 0;
+  background: transparent;
+  color: var(--vcd-charcoal);
+  font-size: 12px;
+}
+
+.archive-search input:focus,
+.search-page__form input:focus {
+  border-color: var(--vcd-pink);
+  outline: 0;
+}
+
+.archive-search button,
+.filter-open,
+.grid-control {
+  border: 0;
+  padding: 8px 0;
+  background: transparent;
+  color: inherit;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.archive-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 3vw, 42px);
+}
+
+.grid-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.grid-control {
+  min-width: 22px;
+  padding-block: 8px 5px;
+  border-bottom: 1px solid transparent;
+  color: var(--vcd-secondary);
+}
+
+.grid-control i {
+  display: inline-block;
+  min-width: 18px;
+  font-size: 15px;
+  line-height: 1;
+  text-align: center;
+}
+
+.grid-control[aria-pressed="true"] {
+  border-color: var(--vcd-pink);
+  color: var(--vcd-charcoal);
+}
+
+.filter-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-open i {
+  font-size: 13px;
+}
+
+.filter-dialog {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(480px, 100vw);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: var(--vcd-white);
+  color: var(--vcd-charcoal);
+  box-shadow: -20px 0 60px rgba(34, 34, 34, 0.12);
+}
+
+.filter-dialog[open] {
+  display: block;
+  animation: drawer-in 200ms ease-out;
+}
+
+.filter-dialog::backdrop {
+  background: rgba(34, 34, 34, 0.38);
+}
+
+@keyframes drawer-in {
+  from { transform: translateX(24px); opacity: 0.7; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.filter-dialog__inner {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  padding: clamp(22px, 4vw, 42px);
+}
+
+.filter-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--vcd-border);
+}
+
+.filter-dialog__header h2 {
+  margin: 0;
+  font-family: var(--vcd-serif);
+  font-size: 38px;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.filter-close {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--vcd-border);
+  border-radius: 50%;
+  background: transparent;
+  font-size: 20px;
+}
+
+.filter-dialog form {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.filter-fields {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  gap: 24px;
+  overflow-y: auto;
+  padding-block: 24px;
+}
+
+.filter-fields fieldset {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.filter-fields label,
+.filter-fields legend {
+  margin-bottom: 8px;
+  color: var(--vcd-charcoal);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.filter-fields select,
+.filter-fields input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--vcd-border);
+  border-radius: 0;
+  padding: 10px 12px;
+  background: var(--vcd-white);
+  color: var(--vcd-charcoal);
+  font-size: 12px;
+}
+
+.price-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.price-range label {
+  display: block;
+}
+
+.price-filter-note {
+  margin: 8px 0 0;
+  color: var(--vcd-secondary);
+  font-size: 10px;
+}
+
+.filter-error {
+  margin: 8px 0 0;
+  color: #a93636;
+  font-size: 11px;
+}
+
+.filter-dialog__actions {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--vcd-border);
+}
+
+.filter-apply,
+.filter-clear {
+  min-height: 48px;
+  border: 1px solid var(--vcd-pink);
+  padding: 0 16px;
+  background: var(--vcd-pink);
+  color: var(--vcd-charcoal);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.filter-clear {
+  border-color: var(--vcd-charcoal);
+  background: var(--vcd-white);
+  color: var(--vcd-charcoal);
+}
+
+.filter-apply:hover {
+  border-color: #ef5c98;
+  background: #ef5c98;
+}
+
+.archive-results-note {
+  min-height: 18px;
+  margin: 0 0 18px;
+  color: var(--vcd-secondary);
+  font-size: 11px;
+}
+
+.archive-grid[data-columns="2"] {
+  --grid-columns: 2;
+}
+
+.archive-grid[data-columns="4"] {
+  --grid-columns: 4;
+}
+
+.archive-grid[data-columns="6"] {
+  --grid-columns: 6;
+}
+
+@media (max-width: 900px) {
+  .archive-grid[data-columns] {
+    --grid-columns: 3 !important;
+  }
+
+  .grid-controls {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .archive-grid[data-columns] {
+    --grid-columns: 2 !important;
+  }
+
+  .archive-header__row {
+    display: block;
+  }
+
+  .archive-count {
+    margin-top: 20px;
+  }
+
+  .archive-toolbar {
+    align-items: flex-start;
+    margin-top: 26px;
+  }
+
+  .archive-search {
+    width: 100%;
+  }
+
+  .archive-toolbar__actions {
+    gap: 18px;
+  }
+
+  .grid-controls {
+    display: none;
+  }
+
+  .filter-dialog {
+    inset: auto 0 0;
+    width: 100%;
+    height: min(92dvh, 760px);
+    border-radius: 0;
+  }
+
+  .filter-dialog__inner {
+    padding: 18px 20px max(68px, env(safe-area-inset-bottom));
+  }
+
+  .filter-dialog__header {
+    padding-bottom: 14px;
+  }
+
+  .filter-fields {
+    gap: 16px;
+    padding-block: 18px;
+  }
+
+  .filter-dialog[open] {
+    animation-name: drawer-up;
+  }
+
+  @keyframes drawer-up {
+    from { transform: translateY(24px); opacity: 0.7; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+}

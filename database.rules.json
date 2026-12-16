@@ -1,0 +1,138 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "categories": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'mnA952pP1qNEzJwTM5Yac3tZSJd2'",
+      "$id": {
+        ".validate": "newData.hasChildren(['name','slug','featured','display_order'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0" },
+        "slug": { ".validate": "newData.isString()" },
+        "description": { ".validate": "newData.isString()" },
+        "image": { ".validate": "newData.isString()" },
+        "image_position_x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+        "image_position_y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+        "image_scale": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 3" },
+        "image_fit": { ".validate": "newData.val() === 'cover' || newData.val() === 'contain'" },
+        "featured": { ".validate": "newData.isBoolean()" },
+        "display_order": { ".validate": "newData.isNumber()" },
+        "id": { ".validate": "newData.isString()" },
+        "created_at": { ".validate": "!newData.exists() || newData.isNumber()" },
+        "updated_at": { ".validate": "!newData.exists() || newData.isNumber()" },
+        "$other": { ".validate": false }
+      },
+      ".indexOn": ["slug", "featured"]
+    },
+    "stores": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'mnA952pP1qNEzJwTM5Yac3tZSJd2'",
+      ".indexOn": ["name", "type", "location_status", "source_id"],
+      "$id": {
+        ".validate": "newData.hasChildren(['name','type'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0" },
+        "type": { ".validate": "newData.isString()" },
+        "brand": { ".validate": "!newData.exists() || newData.isString()" },
+        "image": { ".validate": "!newData.exists() || newData.isString()" },
+        "specialization": { ".validate": "!newData.exists() || newData.isString()" },
+        "district": { ".validate": "!newData.exists() || newData.isString()" },
+        "region": { ".validate": "!newData.exists() || newData.isString()" },
+        "source_id": { ".validate": "!newData.exists() || newData.isString()" },
+        "location_status": { ".validate": "!newData.exists() || newData.val() === 'verified' || newData.val() === 'unverified' || newData.val() === 'unresolved'" },
+        "map_x": { ".validate": "!newData.exists() || newData.isNumber()" },
+        "map_y": { ".validate": "!newData.exists() || newData.isNumber()" },
+        "$other": { ".validate": true }
+      }
+    },
+    "clothing": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'mnA952pP1qNEzJwTM5Yac3tZSJd2'",
+      ".indexOn": ["name", "type", "color", "price", "source_id"],
+      "$id": {
+        ".validate": "newData.hasChildren(['name'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0" },
+        "type": { ".validate": "!newData.exists() || newData.isString()" },
+        "color": { ".validate": "!newData.exists() || newData.isString()" },
+        "source_id": { ".validate": "!newData.exists() || newData.isString()" },
+        "source_url": { ".validate": "!newData.exists() || newData.isString()" },
+        "price": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0)" },
+        "$other": { ".validate": true }
+      }
+    },
+    "hairstyles": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'mnA952pP1qNEzJwTM5Yac3tZSJd2'",
+      ".indexOn": ["name", "type", "price", "source_id"],
+      "$id": {
+        ".validate": "newData.hasChildren(['name','type'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0" },
+        "type": { ".validate": "newData.val() === 'Hairstyle' || newData.val() === 'Hair colour' || newData.val() === 'Facial hair' || newData.val() === 'Facial hair colour' || newData.val() === 'Makeup'" },
+        "source_id": { ".validate": "!newData.exists() || newData.isString()" },
+        "source_url": { ".validate": "!newData.exists() || newData.isString()" },
+        "price": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0)" },
+        "$other": { ".validate": true }
+      }
+    },
+    "tattoos": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'mnA952pP1qNEzJwTM5Yac3tZSJd2'",
+      ".indexOn": ["name", "type", "body_area", "price", "source_id"],
+      "$id": {
+        ".validate": "newData.hasChildren(['name','type'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0" },
+        "image": { ".validate": "!newData.exists() || newData.isString()" },
+        "type": { ".validate": "newData.isString() && newData.val().length > 0" },
+        "body_area": { ".validate": "!newData.exists() || newData.isString()" },
+        "source_id": { ".validate": "!newData.exists() || newData.isString()" },
+        "source_url": { ".validate": "!newData.exists() || newData.isString()" },
+        "price": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0)" },
+        "$other": { ".validate": true }
+      }
+    },
+    "outfits": {
+      ".read": "(auth != null && auth.uid === 'mnA952pP1qNEzJwTM5Yac3tZSJd2') || (query.orderByChild === 'published' && query.equalTo === true)",
+      ".indexOn": ["published", "created_at"],
+      "$id": {
+        ".read": "data.child('published').val() === true || (auth != null && auth.uid === 'mnA952pP1qNEzJwTM5Yac3tZSJd2')",
+        ".write": "auth != null && auth.uid === 'mnA952pP1qNEzJwTM5Yac3tZSJd2'",
+        ".validate": "newData.hasChildren(['name','slug','published'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0" },
+        "slug": { ".validate": "newData.isString()" },
+        "updated_at": { ".validate": "!newData.exists() || newData.isNumber()" },
+        "published": { ".validate": "newData.isBoolean()" },
+        "featured": { ".validate": "newData.isBoolean()" },
+        "clothing_price": { ".validate": "!newData.exists() || newData.val() === null || (newData.isNumber() && newData.val() >= 0)" },
+        "hair_price": { ".validate": "!newData.exists() || newData.val() === null || (newData.isNumber() && newData.val() >= 0)" },
+        "makeup_price": { ".validate": "!newData.exists() || newData.val() === null || (newData.isNumber() && newData.val() >= 0)" },
+        "tattoo_price": { ".validate": "!newData.exists() || newData.val() === null || (newData.isNumber() && newData.val() >= 0)" },
+        "total_price": { ".validate": "!newData.exists() || newData.val() === null || (newData.isNumber() && newData.val() >= 0)" },
+        "pricing_mode": { ".validate": "newData.val() === 'automatic' || newData.val() === 'manual'" },
+        "price_overrides": {
+          "clothing_ids": { "$component": { ".validate": "newData.isNumber() && newData.val() >= 0" } },
+          "hairstyle_ids": { "$component": { ".validate": "newData.isNumber() && newData.val() >= 0" } },
+          "tattoo_ids": { "$component": { ".validate": "newData.isNumber() && newData.val() >= 0" } },
+          "subtotals": {
+            "clothing": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "hair": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "makeup": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "tattoo": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "$other": { ".validate": false }
+          },
+          "total": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "$other": { ".validate": false }
+        },
+        "gallery_image_adjustments": {
+          "$index": {
+            ".validate": "newData.hasChildren(['image_position_x','image_position_y','image_scale','image_fit'])",
+            "image_position_x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "image_position_y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "image_scale": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 3" },
+            "image_fit": { ".validate": "newData.val() === 'cover' || newData.val() === 'contain'" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": true }
+      }
+    }
+  }
+}

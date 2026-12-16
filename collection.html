@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore the Vice City Drip editorial archive of published GTA VI outfits.">
+  <title>The Outfit Archive — Vice City Drip</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="css/design-tokens.css">
+  <link rel="stylesheet" href="css/public-base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/collection.css">
+</head>
+<body class="public-page">
+  <header class="site-header">
+    <div class="site-header__left">
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-controls="mobile-navigation"
+        aria-expanded="false" aria-label="Open navigation"><span class="sr-only">Open navigation</span><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+      <nav class="desktop-nav" aria-label="Primary navigation">
+        <a href="collection.html" aria-current="page">Explore</a>
+        <a href="index.html#collections">Collections</a>
+        <a href="about.html">About</a>
+      </nav>
+    </div>
+    <a class="site-wordmark" href="index.html" aria-label="Vice City Drip home">Vice City Drip</a>
+    <div class="site-header__right">
+      <nav class="header-actions" aria-label="Utility navigation">
+        <a class="header-action" href="search.html" aria-label="Search the archive">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <span class="header-action-label">Search</span>
+        </a>
+        <a class="header-action" href="saved.html" aria-label="Saved outfits">
+          <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
+          <span class="header-action-label">Saved</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+  <nav class="mobile-navigation" id="mobile-navigation" hidden aria-label="Mobile navigation">
+    <div class="mobile-navigation__top">
+      <span class="site-wordmark">Vice City Drip</span>
+      <button class="menu-close" id="menu-close" type="button" aria-label="Close navigation"><span class="sr-only">Close navigation</span><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div class="mobile-nav__links">
+      <a href="collection.html">Explore</a>
+      <a href="index.html#collections">Collections</a>
+      <a href="about.html">About</a>
+      <a href="search.html">Search</a>
+      <a href="saved.html">Saved outfits</a>
+    </div>
+  </nav>
+  <div class="global-status" id="site-status" role="status" aria-live="polite"></div>
+
+  <main class="public-main page-shell">
+    <header class="archive-header" id="collections">
+      <div class="archive-header__row">
+        <div>
+          <p class="eyebrow">Vice City Drip / Archive</p>
+          <h1 class="page-heading">The outfit archive</h1>
+          <p class="page-intro">A considered collection of character looks, details and personal style from Vice City.</p>
+        </div>
+        <p class="archive-count" id="outfit-count" aria-live="polite">Loading published outfits…</p>
+      </div>
+      <div class="archive-toolbar">
+        <form class="archive-search" id="archive-search" role="search">
+          <label class="sr-only" for="search">Search outfits</label>
+          <input id="search" type="search" placeholder="Search outfits, tags or characters">
+          <button type="submit">Search</button>
+        </form>
+        <div class="archive-toolbar__actions">
+          <div class="grid-controls" role="group" aria-label="Archive grid columns">
+            <button class="grid-control" type="button" data-columns="2" aria-pressed="false" aria-label="2 columns" title="2 columns"><i class="fa-solid fa-table-cells-large" aria-hidden="true"></i></button>
+            <button class="grid-control" type="button" data-columns="4" aria-pressed="true" aria-label="4 columns" title="4 columns"><i class="fa-solid fa-table-cells" aria-hidden="true"></i></button>
+            <button class="grid-control" type="button" data-columns="6" aria-pressed="false" aria-label="6 columns" title="6 columns"><i class="fa-solid fa-grip" aria-hidden="true"></i></button>
+          </div>
+          <button class="filter-open" id="filter-open" type="button" aria-haspopup="dialog">
+            <i class="fa-solid fa-sliders" aria-hidden="true"></i> Filter <span id="active-filter-count"></span>
+          </button>
+        </div>
+      </div>
+      <p class="archive-results-note" id="archive-note" aria-live="polite"></p>
+    </header>
+    <section class="archive-results" aria-label="Published outfit results">
+      <div class="outfit-grid archive-grid" id="outfit-list" data-columns="4">
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+      </div>
+      <button class="load-more-button" id="archive-load-more" type="button" hidden>Load more looks</button>
+    </section>
+  </main>
+
+  <dialog class="filter-dialog" id="filter-dialog" aria-labelledby="filter-title">
+    <div class="filter-dialog__inner">
+      <div class="filter-dialog__header">
+        <h2 id="filter-title">Refine the archive</h2>
+        <button class="filter-close" id="filter-close" type="button" aria-label="Close filters"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <form id="filter-form">
+        <div class="filter-fields">
+          <div>
+            <label for="character-filter">Character</label>
+            <select id="character-filter">
+              <option value="">All characters</option>
+              <option value="Jason">Jason</option>
+              <option value="Lucia">Lucia</option>
+            </select>
+          </div>
+          <div>
+            <label for="category-filter">Collection</label>
+            <select id="category-filter"><option value="">All collections</option></select>
+          </div>
+          <div>
+            <label for="style-filter">Style / tag</label>
+            <select id="style-filter"><option value="">All styles</option></select>
+          </div>
+          <fieldset>
+            <legend>Price range</legend>
+            <div class="price-range">
+              <label for="price-min">Minimum
+                <input id="price-min" type="number" min="0" step="1" inputmode="decimal" placeholder="$0">
+              </label>
+              <label for="price-max">Maximum
+                <input id="price-max" type="number" min="0" step="1" inputmode="decimal" placeholder="No limit">
+              </label>
+            </div>
+            <p class="filter-error" id="filter-error" role="alert" hidden>Maximum price must be greater than or equal to minimum price.</p>
+            <p class="price-filter-note">Looks with incomplete prices are excluded when a price range is applied.</p>
+          </fieldset>
+          <div>
+            <label for="sort">Sort by</label>
+            <select id="sort">
+              <option value="recent">Recently added</option>
+              <option value="name">Name</option>
+              <option value="price-low">Price: low to high</option>
+              <option value="price-high">Price: high to low</option>
+            </select>
+          </div>
+        </div>
+        <div class="filter-dialog__actions">
+          <button class="filter-clear" id="filter-clear" type="button">Clear filters</button>
+          <button class="filter-apply cta-animated" type="submit">Apply filters</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <footer class="site-footer">
+    <div>
+      <a class="site-footer__brand" href="index.html">Vice City Drip</a>
+      <p>Independent, unofficial GTA VI fashion archive. Grand Theft Auto, its characters and game imagery are associated with Rockstar Games and Take-Two Interactive; this project is not affiliated with or endorsed by them.</p>
+    </div>
+    <nav class="site-footer__links" aria-label="Footer navigation">
+      <a href="collection.html">Explore</a><a href="about.html">About</a><a href="login.html">CMS login</a>
+    </nav>
+    <div class="footer-gradient" aria-hidden="true"></div>
+  </footer>
+  <script type="module" src="js/collection.js"></script>
+</body>
+</html>

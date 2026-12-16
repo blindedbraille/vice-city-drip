@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An independent editorial archive of character fashion and curated outfits from Grand Theft Auto VI.">
+  <title>Vice City Drip — Dressed for Vice City</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="css/design-tokens.css">
+  <link rel="stylesheet" href="css/public-base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/home.css">
+</head>
+<body class="public-page page-home">
+  <header class="site-header site-header--overlay">
+    <div class="site-header__left">
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-controls="mobile-navigation"
+        aria-expanded="false" aria-label="Open navigation"><span class="sr-only">Open navigation</span><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+      <nav class="desktop-nav" aria-label="Primary navigation">
+        <a href="collection.html">Explore</a>
+        <a href="#collections">Collections</a>
+        <a href="about.html">About</a>
+      </nav>
+    </div>
+    <a class="site-wordmark" href="index.html" aria-label="Vice City Drip home">Vice City Drip</a>
+    <div class="site-header__right">
+      <nav class="header-actions" aria-label="Utility navigation">
+        <a class="header-action" href="search.html" aria-label="Search the archive">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <span class="header-action-label">Search</span>
+        </a>
+        <a class="header-action" href="saved.html" aria-label="Saved outfits">
+          <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
+          <span class="header-action-label">Saved</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+  <nav class="mobile-navigation" id="mobile-navigation" hidden aria-label="Mobile navigation">
+    <div class="mobile-navigation__top">
+      <span class="site-wordmark">Vice City Drip</span>
+      <button class="menu-close" id="menu-close" type="button" aria-label="Close navigation"><span class="sr-only">Close navigation</span><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div class="mobile-nav__links">
+      <a href="collection.html">Explore</a>
+      <a href="#collections">Collections</a>
+      <a href="about.html">About</a>
+      <a href="search.html">Search</a>
+      <a href="saved.html">Saved outfits</a>
+    </div>
+  </nav>
+  <div class="global-status" id="site-status" role="status" aria-live="polite"></div>
+
+  <main class="public-main">
+    <section class="home-hero" aria-labelledby="hero-title">
+      <div class="home-hero__media">
+        <img id="hero-poster" src="images/outfits/Lucia/otwpetal-fit.jpg" alt="" width="1600" height="2000"
+          fetchpriority="high">
+        <video id="hero-video" data-desktop-src="" data-mobile-src=""
+          data-poster-src="images/outfits/Lucia/otwpetal-fit.jpg" data-mobile-poster-src=""
+          poster="images/outfits/Lucia/otwpetal-fit.jpg"
+          muted loop playsinline preload="none" aria-hidden="true"></video>
+        <div class="home-hero__shade" aria-hidden="true"></div>
+      </div>
+      <div class="hero-copy">
+        <h1 id="hero-title">Dressed <span>for Vice City.</span></h1>
+        <a class="text-link hero-cta cta-animated" href="collection.html">Explore the archive</a>
+      </div>
+      <button class="hero-motion-toggle" id="hero-motion-toggle" type="button" hidden><i class="fa-solid fa-pause" aria-hidden="true"></i> <span>Pause video</span></button>
+    </section>
+
+    <section class="editorial-section page-shell" aria-labelledby="carousel-title">
+      <div class="section-heading-row">
+        <div>
+          <h2 class="section-title" id="carousel-title">The Lookbook</h2>
+        </div>
+        <div class="carousel-controls" id="carousel-controls" hidden>
+          <button class="carousel-pause" id="carousel-pause" type="button" aria-pressed="false" aria-label="Pause lookbook carousel">
+            <i class="fa-solid fa-pause" aria-hidden="true"></i><span class="sr-only">Pause lookbook carousel</span>
+          </button>
+          <button class="carousel-control" id="carousel-previous" type="button" aria-label="Previous outfits">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+          </button>
+          <button class="carousel-control" id="carousel-next" type="button" aria-label="Next outfits">
+            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+      <p class="sr-only" id="carousel-state" role="status">Loading published outfits…</p>
+      <div class="carousel-track" id="outfit-carousel" aria-live="off">
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+        <div class="outfit-skeleton" aria-hidden="true"><div class="outfit-skeleton__media"></div><div class="outfit-skeleton__line"></div><div class="outfit-skeleton__line outfit-skeleton__line--short"></div></div>
+      </div>
+    </section>
+
+    <section class="editorial-section page-shell" id="collections" aria-labelledby="collections-title">
+      <div class="section-heading-row">
+        <div>
+          <h2 class="section-title" id="collections-title">Find Your Style</h2>
+        </div>
+        <a class="text-link" href="collection.html">View the archive</a>
+      </div>
+      <div class="collection-feature-grid" id="featured-collections" aria-live="polite">
+        <p class="loading-state">Loading collections…</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div>
+      <a class="site-footer__brand" href="index.html">Vice City Drip</a>
+      <p>An unofficial GTA VI fashion archive.</p>
+      <p>Grand Theft Auto, its characters and game imagery are associated with Rockstar Games and Take-Two Interactive; this project is not affiliated with or endorsed by them.</p>
+      <p>Community outfit creators retain attribution for their work where verified.</p>
+    </div>
+    <nav class="site-footer__links" aria-label="Footer navigation">
+      <a href="collection.html">Explore</a>
+      <a href="about.html">About</a>
+      <a href="login.html">CMS login</a>
+    </nav>
+    <div class="footer-gradient" aria-hidden="true"></div>
+  </footer>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

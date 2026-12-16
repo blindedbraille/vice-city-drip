@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CMS - Vice City Drip</title>
+  <link rel="stylesheet" href="css/cms-base.css">
+  <link rel="stylesheet" href="css/admin.css">
+  <link rel="stylesheet" href="css/studio.css">
+</head>
+<body class="admin-page">
+  <div class="admin-shell" id="admin-shell">
+    <aside class="admin-sidebar" aria-label="CMS sidebar">
+      <a class="sidebar-brand" href="admin.html">Vice City Drip</a>
+      <p class="sidebar-label">Editorial Management</p>
+      <nav class="admin-navigation" aria-label="CMS navigation">
+        <button type="button" data-section="dashboard" aria-current="page">Overview</button>
+        <button type="button" data-section="outfits">Outfits</button>
+        <button type="button" data-section="collections">Collections</button>
+        <button type="button" data-section="clothing">Clothing</button>
+        <button type="button" data-section="hair_grooming">Hair &amp; Makeup</button>
+        <button type="button" data-section="tattoos">Tattoos</button>
+        <details class="nav-secondary">
+          <summary>Data management</summary>
+          <div class="nav-secondary-links">
+            <button type="button" data-section="stores">Stores</button>
+            <button type="button" data-section="store_assignments">Store assignments</button>
+            <button type="button" data-section="import_data">Import Data</button>
+          </div>
+        </details>
+      </nav>
+      <div class="sidebar-footer">
+        <a href="index.html">View website</a>
+        <button id="logout-button" type="button">Logout</button>
+      </div>
+    </aside>
+    <main class="admin-main">
+      <div class="admin-toolbar">
+        <button class="mobile-menu-button" id="mobile-menu-button" type="button"
+          aria-controls="admin-shell" aria-expanded="false">Menu</button>
+        <p id="cms-status" role="status" aria-live="polite">Checking administrator access...</p>
+      </div>
+      <section id="cms-content" class="cms-panel" hidden></section>
+    </main>
+  </div>
+  <dialog id="delete-dialog" aria-labelledby="delete-dialog-title">
+    <div class="dialog-content">
+      <h2 id="delete-dialog-title">Delete record?</h2>
+      <p>This action cannot be undone.</p>
+      <div class="dialog-actions">
+        <button class="secondary-button" id="delete-cancel" type="button">Cancel</button>
+        <button class="destructive-button" id="delete-confirm" type="button">Delete</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="quick-add-dialog" aria-labelledby="quick-add-title">
+    <div class="dialog-content" id="quick-add-content"></div>
+  </dialog>
+  <dialog id="image-adjust-dialog" class="image-adjust-dialog" aria-labelledby="image-adjust-title">
+    <div class="dialog-content">
+      <h2 id="image-adjust-title">Adjust image</h2>
+      <div class="image-adjust__layout">
+        <div>
+          <div class="image-adjust__viewports" role="group" aria-label="Preview size">
+            <button type="button" class="secondary-button" data-image-viewport="desktop" aria-pressed="true">Desktop</button>
+            <button type="button" class="secondary-button" data-image-viewport="tablet" aria-pressed="false">Tablet</button>
+            <button type="button" class="secondary-button" data-image-viewport="mobile" aria-pressed="false">Mobile</button>
+          </div>
+          <div class="image-adjust__frame" data-viewport="desktop">
+            <img class="image-adjust__image" alt="Image adjustment preview" draggable="false">
+          </div>
+          <p data-image-status role="status"></p>
+        </div>
+        <div class="image-adjust__controls">
+          <label for="image-position-x">Horizontal position</label>
+          <input id="image-position-x" type="range" min="0" max="100" step="1">
+          <label for="image-position-y">Vertical position</label>
+          <input id="image-position-y" type="range" min="0" max="100" step="1">
+          <label for="image-scale">Zoom</label>
+          <input id="image-scale" type="range" min="1" max="3" step="0.05">
+          <label for="image-fit">Image fit</label>
+          <select id="image-fit"><option value="cover">Fill</option><option value="contain">Fit</option></select>
+          <button type="button" class="secondary-button" data-image-reset>Reset adjustments</button>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="secondary-button" data-image-cancel>Cancel</button>
+        <button type="button" data-image-apply>Apply</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="import-confirm-dialog" aria-labelledby="import-confirm-title">
+    <div class="dialog-content">
+      <h2 id="import-confirm-title">Confirm JSON import</h2>
+      <p id="import-confirm-summary"></p>
+      <div class="dialog-actions">
+        <button class="secondary-button" id="import-confirm-cancel" type="button">Cancel</button>
+        <button class="cta-animated" id="import-confirm-start" type="button">Import records</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="outfit-preview-dialog" class="outfit-preview-dialog" aria-labelledby="outfit-preview-title">
+    <div class="outfit-preview-dialog__inner">
+      <header class="outfit-preview-dialog__header">
+        <h2 id="outfit-preview-title">Outfit preview</h2>
+        <button class="secondary-button" type="button" data-preview-close>Close preview</button>
+      </header>
+      <div id="outfit-preview-content"></div>
+    </div>
+  </dialog>
+  <script type="module" src="js/admin-bootstrap.js"></script>
+</body>
+</html>

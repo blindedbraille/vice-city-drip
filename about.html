@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="About Vice City Drip, an independent GTA VI character-fashion archive.">
+  <title>About — Vice City Drip</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="css/design-tokens.css">
+  <link rel="stylesheet" href="css/public-base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/about.css">
+</head>
+<body class="public-page">
+  <header class="site-header">
+    <div class="site-header__left">
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-controls="mobile-navigation"
+        aria-expanded="false" aria-label="Open navigation"><span class="sr-only">Open navigation</span><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+      <nav class="desktop-nav" aria-label="Primary navigation">
+        <a href="collection.html">Explore</a><a href="index.html#collections">Collections</a><a href="about.html" aria-current="page">About</a>
+      </nav>
+    </div>
+    <a class="site-wordmark" href="index.html" aria-label="Vice City Drip home">Vice City Drip</a>
+    <div class="site-header__right">
+      <nav class="header-actions" aria-label="Utility navigation">
+        <a class="header-action" href="search.html" aria-label="Search the archive">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <span class="header-action-label">Search</span>
+        </a>
+        <a class="header-action" href="saved.html" aria-label="Saved outfits">
+          <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
+          <span class="header-action-label">Saved</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+  <nav class="mobile-navigation" id="mobile-navigation" hidden aria-label="Mobile navigation">
+    <div class="mobile-navigation__top">
+      <span class="site-wordmark">Vice City Drip</span><button class="menu-close" id="menu-close" type="button" aria-label="Close navigation"><span class="sr-only">Close navigation</span><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div class="mobile-nav__links">
+      <a href="collection.html">Explore</a><a href="index.html#collections">Collections</a><a href="about.html">About</a>
+      <a href="search.html">Search</a><a href="saved.html">Saved outfits</a>
+    </div>
+  </nav>
+  <div class="global-status" id="site-status" role="status" aria-live="polite"></div>
+  <main class="public-main">
+    <section class="about-hero">
+      <div class="about-hero__inner">
+        <p class="eyebrow">An independent style archive</p>
+        <h1>Vice City, <em>in character.</em></h1>
+        <p>A considered look at personal style, character fashion and the details that make a look feel like its own.</p>
+      </div>
+    </section>
+    <section class="about-copy page-shell">
+      <p class="about-copy__label">About the archive</p>
+      <div class="about-copy__body">
+        <p>Vice City Drip is an independent editorial archive exploring character customization and fashion in Grand Theft Auto VI.</p>
+        <p>It brings together curated outfit records, individual styling details and community-created looks, with creator credits shown when they can be verified.</p>
+        <p class="about-disclaimer">This is an unofficial fan project, not affiliated with, endorsed by, or sponsored by Rockstar Games or Take-Two Interactive. Grand Theft Auto, its characters and related game imagery are associated with their respective rights holders. Community creators retain attribution for their work where verified.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div>
+      <a class="site-footer__brand" href="index.html">Vice City Drip</a>
+      <p>Independent, unofficial GTA VI fashion archive. Grand Theft Auto, its characters and game imagery are associated with Rockstar Games and Take-Two Interactive; this project is not affiliated with or endorsed by them.</p>
+    </div>
+    <nav class="site-footer__links" aria-label="Footer navigation">
+      <a href="collection.html">Explore</a><a href="about.html">About</a><a href="login.html">CMS login</a>
+    </nav>
+    <div class="footer-gradient" aria-hidden="true"></div>
+  </footer>
+  <script type="module">
+    import { initPublicShell } from "./js/public-utils.mjs";
+    initPublicShell();
+  </script>
+</body>
+</html>

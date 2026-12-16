@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <base href="../">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Database access mock tests</title>
+</head>
+<body>
+  <h1>Database access mock tests</h1>
+  <pre id="results" role="status">Running…</pre>
+  <script type="module">
+    const assertions = [];
+    const check = (name, passed) => {
+      assertions.push({ name, passed: Boolean(passed) });
+      if (!passed) throw new Error(name);
+    };
+
+    try {
+      const source = (await (await fetch("js/database.js")).text())
+        .replace(/^import\b[\s\S]*?;\s*/gm, "")
+        .replace(/^export\s+/gm, "");
+      const requests = [];
+      const deniedNodes = new Set();
+      const stubs = {
+        db: {},
+        ref: (_db, path) => path,
+        get: async (path) => {
+          requests.push(path);
+          if (deniedNodes.has(path)) {
+            const error = new Error("Permission denied");
+            error.code = "PERMISSION_DENIED";
+            throw error;
+          }
+          return {
+            exists: () => path !== "missing",
+            val: () => path === "clothing" ? { jacket: { name: "Mock Jacket" } } : {}
+          };
+        },
+        push: () => ({ key: "mock-id" }),
+        set: async () => {},
+        update: async () => {},
+        remove: async () => {},
+        query: () => {},
+        orderByChild: () => {},
+        equalTo: () => {},
+        serverTimestamp: () => 1
+      };
+      new Function(...Object.keys(stubs),
+        `${source}\nglobalThis.__databaseAccessApi = { getAll, validateRelationships };`
+      )(...Object.values(stubs));
+      const api = globalThis.__databaseAccessApi;
+
+      check("a missing readable node resolves as an empty catalogue",
+        Object.keys(await api.getAll("missing")).length === 0);
+      requests.length = 0;
+      check("empty optional relationships do not request their database nodes",
+        (await api.validateRelationships("outfits", { tattoo_ids: {} })).length === 0 &&
+          requests.length === 0);
+      check("existing relationships are still validated",
+        (await api.validateRelationships("outfits", { clothing_ids: ["jacket"] })).length === 0 &&
+          requests.includes("clothing"));
+
+      deniedNodes.add("tattoos");
+      let permissionError = false;
+      try {
+        await api.getAll("tattoos");
+      } catch (error) {
+        permissionError = error.code === "PERMISSION_DENIED";
+      }
+      deniedNodes.delete("tattoos");
+      check("permission failures remain explicit and failed reads can be retried",
+        permissionError && Object.keys(await api.getAll("tattoos")).length === 0);
+
+      document.querySelector("#results").textContent =
+        `Passed ${assertions.length} database access mock tests.`;
+    } catch (error) {
+      document.querySelector("#results").textContent =
+        `Failed after ${assertions.length} assertions: ${error.message}`;
+      throw error;
+    }
+  </script>
+</body>
+</html>

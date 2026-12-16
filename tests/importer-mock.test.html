@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <base href="../">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Importer mock-data tests</title>
+</head>
+<body>
+  <h1>Importer mock-data tests</h1>
+  <pre id="results" role="status">Running…</pre>
+  <script type="module">
+    const assertions = [];
+    function check(name, passed) {
+      assertions.push({ name, passed: Boolean(passed) });
+      if (!passed) throw new Error(name);
+    }
+
+    try {
+      const source = (await (await fetch("js/importer.js")).text())
+        .replace(/^import\b[\s\S]*?;\s*/gm, "")
+        .replace(/^export\s+/gm, "");
+      const stubs = {
+        getAll: async () => ({})
+      };
+      new Function(...Object.keys(stubs),
+        `${source}\nglobalThis.__importerApi = { analyzeImport, selectImportEntries, getImportErrorLabel, getImportSummary };`
+      )(...Object.values(stubs));
+
+      const api = globalThis.__importerApi;
+      const existing = {
+        outfits: {
+          outfit_existing: {
+            id: "outfit_existing",
+            name: "Existing outfit",
+            slug: "existing-outfit",
+            published: false,
+            image: "images/original-outfit.jpg",
+            category_ids: {},
+            clothing_ids: { jacket: true },
+            hairstyle_ids: {},
+            tattoo_ids: {},
+            clothing_price: 99,
+            total_price: 99,
+            creator: "Existing creator",
+            attribution: "Existing credit"
+          }
+        },
+        clothing: {
+          jacket: {
+            id: "jacket",
+            name: "Existing Jacket",
+            price: 99,
+            image: null,
+            source_id: "catalog-jacket",
+            store_ids: { store_1: true },
+            created_at: 1700000000000
+          }
+        },
+        hairstyles: {},
+        tattoos: {
+          tattoo_1: {
+            id: "tattoo_1",
+            name: "Verified Mock Tattoo",
+            type: "Tattoo",
+            price: null,
+            image: "images/mock tattoo.webp",
+            store_ids: { store_1: true }
+          }
+        },
+        stores: { store_1: { id: "store_1", name: "Mock Store" } },
+        categories: {
+          collection_luxury: { id: "collection_luxury", name: "Luxury" }
+        }
+      };
+
+      const updateJson = {
+        clothing: {
+          jacket: { image: "images/clothing/mock%20jacket.webp" }
+        }
+      };
+      const skipped = await api.analyzeImport(updateJson, null, "skip", existing);
+      check("duplicate image-only rows are skipped by default",
+        api.selectImportEntries(skipped).length === 0);
+
+      const updatePlan = await api.analyzeImport(updateJson, null, "update", existing);
+      const update = api.selectImportEntries(updatePlan, "update")[0];
+      check("image-only update matches existing ID and preserves catalogue fields",
+        update?.id === "jacket" &&
+          update.data.image === "images/clothing/mock%20jacket.webp" &&
+          update.data.price === 99 &&
+          update.data.source_id === "catalog-jacket" &&
+          update.data.store_ids.store_1 &&
+          update.data.created_at === 1700000000000);
+
+      const unmatchedImageOnly = await api.analyzeImport({
+        clothing: { missing_item: { image: "images/unmatched.webp" } }
+      }, null, "update", existing);
+      check("image-only updates cannot create unmatched records",
+        unmatchedImageOnly.rows[0].errors.some((error) => error.includes("must match an existing record")));
+
+      const overwritePlan = await api.analyzeImport({
+        tattoos: { tattoo_1: { image: "images/new tattoo.webp" } }
+      }, null, "update", existing);
+      check("replacing an existing image emits a review warning",
+        api.getImportErrorLabel(overwritePlan.rows[0]).includes("replaces an existing image association"));
+
+      const duplicatePlan = await api.analyzeImport({
+        clothing: [
+          { id: "new_jacket", name: "New Jacket" },
+          { id: "new_jacket", name: "Duplicate Jacket" }
+        ]
+      }, null, "skip", existing);
+      check("duplicate IDs within an import file are rejected",
+        duplicatePlan.rows[1].errors.some((error) => error.includes("Duplicate id in this file")));
+
+      const relationshipPlan = await api.analyzeImport({
+        outfits: {
+          mock_outfit: {
+            name: "Mock Draft",
+            slug: "mock-draft",
+            published: false,
+            tattoo_ids: ["tattoo_1"]
+          }
+        }
+      }, null, "skip", existing);
+      check("tattoo relationships validate against existing mock records",
+        relationshipPlan.rows[0].unresolved.length === 0 &&
+          Object.keys(relationshipPlan.rows[0].data.tattoo_ids).includes("tattoo_1"));
+
+      const unresolvedPlan = await api.analyzeImport({
+        outfits: {
+          unresolved_outfit: {
+            name: "Unresolved Draft",
+            slug: "unresolved-draft",
+            published: false,
+            tattoo_ids: ["not_in_catalogue"]
+          }
+        }
+      }, null, "skip", existing);
+      check("unknown tattoo references are blocked",
+        unresolvedPlan.rows[0].unresolved.some((item) => item.includes("tattoos/not_in_catalogue")));
+
+      const unknownPricePlan = await api.analyzeImport({
+        tattoos: {
+          new_tattoo: {
+            name: "Unpriced Mock Tattoo",
+            type: "Tattoo",
+            price: null
+          }
+        }
+      }, null, "skip", existing);
+      check("new tattoo records may retain unknown prices",
+        unknownPricePlan.rows[0].errors.length === 0);
+
+      const duplicateTattooNamePlan = await api.analyzeImport({
+        tattoos: {
+          new_same_name: {
+            name: "verified-mock tattoo",
+            type: "Tattoo",
+            image: "images/new tattoo.webp"
+          }
+        }
+      }, null, "skip", existing);
+      check("normalized existing tattoo-name collisions block new records",
+        duplicateTattooNamePlan.rows[0].errors.some((error) =>
+          error.includes("Potential duplicate tattoo name") &&
+          error.includes("tattoo_1")));
+
+      const makeupPlan = await api.analyzeImport({
+        hairstyles: {
+          new_makeup: {
+            name: "Mock Makeup",
+            type: "Makeup",
+            price: null,
+            image: "images/mock%20makeup.webp"
+          }
+        }
+      }, null, "skip", existing);
+      check("Makeup is accepted in the existing hairstyles node",
+        makeupPlan.rows[0].errors.length === 0 &&
+          api.selectImportEntries(makeupPlan).length === 1);
+
+      const repeatedMakeup = await api.analyzeImport({
+        hairstyles: {
+          new_makeup: {
+            name: "Mock Makeup",
+            type: "Makeup",
+            image: "images/mock%20makeup.webp"
+          }
+        }
+      }, null, "skip", {
+        ...existing,
+        hairstyles: {
+          new_makeup: { id: "new_makeup", name: "Mock Makeup", type: "Makeup" }
+        }
+      });
+      check("repeated stable-ID import is detected and skipped",
+        repeatedMakeup.rows[0].duplicate &&
+          api.selectImportEntries(repeatedMakeup).length === 0);
+
+      const invalidGroomingType = await api.analyzeImport({
+        hairstyles: {
+          invalid_makeup: { name: "Invalid Makeup", type: "Cosmetics" }
+        }
+      }, null, "skip", existing);
+      check("unrecognized grooming types are rejected",
+        invalidGroomingType.rows[0].errors.some((error) => error.includes("Makeup")));
+
+      const makeupPricePlan = await api.analyzeImport({
+        outfits: {
+          mock_makeup_outfit: {
+            name: "Mock Makeup Outfit",
+            slug: "mock-makeup-outfit",
+            published: false,
+            makeup_price: null
+          }
+        }
+      }, null, "skip", existing);
+      check("unknown makeup prices may be imported as null",
+        makeupPricePlan.rows[0].errors.length === 0);
+
+      const partialOutfitPlan = await api.analyzeImport({
+        outfits: {
+          outfit_existing: {
+            id: "outfit_existing",
+            name: "Quiet Money",
+            slug: "quiet-money",
+            description: "Understated luxury.",
+            category_ids: ["collection_luxury"],
+            tags: ["luxury"],
+            featured: true
+          }
+        }
+      }, null, "update", existing);
+      const partialOutfitUpdate = api.selectImportEntries(partialOutfitPlan, "update")[0];
+      check("partial editorial outfit updates preserve publication and non-editorial fields",
+        partialOutfitUpdate?.data.published === false &&
+          partialOutfitUpdate.data.image === "images/original-outfit.jpg" &&
+          partialOutfitUpdate.data.clothing_ids.jacket &&
+          partialOutfitUpdate.data.clothing_price === 99 &&
+          partialOutfitUpdate.data.total_price === 99 &&
+          partialOutfitUpdate.data.creator === "Existing creator" &&
+          partialOutfitUpdate.data.attribution === "Existing credit" &&
+          partialOutfitUpdate.data.category_ids.collection_luxury);
+      const newOutfitWithoutStatus = await api.analyzeImport({
+        outfits: {
+          new_outfit: { name: "New outfit", slug: "new-outfit" }
+        }
+      }, null, "skip", existing);
+      check("new outfits still require an explicit publication status",
+        newOutfitWithoutStatus.rows[0].errors.some((error) =>
+          error.includes("published must be a boolean for new outfits")));
+
+      const duplicateSlugPlan = await api.analyzeImport({
+        outfits: {
+          another_outfit: {
+            name: "Another outfit",
+            slug: "EXISTING-OUTFIT",
+            published: false
+          }
+        }
+      }, null, "skip", existing);
+      check("existing outfit slug collisions are blocked",
+        duplicateSlugPlan.rows[0].errors.some((error) => error.includes("Duplicate outfit slug")));
+
+      const tattooStorePlan = await api.analyzeImport({
+        tattoos: {
+          tattoo_with_store: {
+            name: "Tattoo with store",
+            type: "Tattoo",
+            store_ids: ["store_1"]
+          }
+        }
+      }, null, "skip", existing);
+      check("tattoo store relationships resolve through the existing stores node",
+        tattooStorePlan.rows[0].unresolved.length === 0 &&
+          tattooStorePlan.rows[0].data.store_ids.store_1);
+
+      const rules = await (await fetch("database.rules.json")).json();
+      check("Firebase rules preserve the existing administrator UID",
+        rules.rules.clothing[".write"].includes("mnA952pP1qNEzJwTM5Yac3tZSJd2") &&
+          rules.rules.outfits["$id"][".write"].includes("mnA952pP1qNEzJwTM5Yac3tZSJd2"));
+      check("Firebase rules include Makeup and published-outfit protection",
+        rules.rules.hairstyles["$id"].type[".validate"].includes("Makeup") &&
+          rules.rules.outfits[".read"].includes("published") &&
+          rules.rules.outfits["$id"][".read"].includes("published"));
+      check("Firebase rules allow nullable outfit, grooming and tattoo prices",
+        rules.rules.outfits["$id"].makeup_price[".validate"].includes("null") &&
+          rules.rules.outfits["$id"].tattoo_price[".validate"].includes("null") &&
+          rules.rules.hairstyles["$id"].price[".validate"].includes("!newData.exists()") &&
+          rules.rules.tattoos["$id"].price[".validate"].includes("!newData.exists()"));
+      check("local outfit rules validate manual prices and gallery adjustments",
+        rules.rules.outfits["$id"].pricing_mode[".validate"].includes("'manual'") &&
+          rules.rules.outfits["$id"].price_overrides.clothing_ids["$component"][".validate"].includes(">= 0") &&
+          rules.rules.outfits["$id"].price_overrides.subtotals.clothing[".validate"].includes(">= 0") &&
+          rules.rules.outfits["$id"].price_overrides.total[".validate"].includes(">= 0") &&
+          rules.rules.outfits["$id"].gallery_image_adjustments["$index"].image_scale[".validate"].includes("<= 3") &&
+          rules.rules.outfits["$id"].gallery_image_adjustments["$index"].image_fit[".validate"].includes("'contain'"));
+
+      const fixtureNames = [
+        "customization_image_updates.json",
+        "new_clothing_records.json",
+        "new_grooming_makeup_records.json",
+        "tattoo_records.json",
+        "outfit_drafts_final.json",
+        "asset_matching_report.json"
+      ];
+      const withFixtures = new URLSearchParams(location.search).has("with-fixtures");
+      const fixtureResponses = withFixtures
+        ? await Promise.all(fixtureNames.map((name) => fetch(`tests/fixtures/${name}`)))
+        : [];
+      const availableFixtures = fixtureResponses.filter((response) => response.ok).length;
+      if (withFixtures && availableFixtures !== fixtureNames.length) {
+        throw new Error("Unable to load the complete local import fixtures.");
+      }
+      if (availableFixtures) {
+      const fixtureData = await Promise.all(fixtureResponses.map((response) => response.json()));
+      const finalFiles = fixtureNames.slice(0, -1).map((name, index) => [name, fixtureData[index]]);
+      const finalBundle = {};
+      for (const [, file] of finalFiles) {
+        for (const [node, records] of Object.entries(file)) {
+          finalBundle[node] = { ...(finalBundle[node] || {}), ...records };
+        }
+      }
+      const finalExisting = {
+        outfits: { outfit_existing: existing.outfits.outfit_existing },
+        clothing: {},
+        hairstyles: {},
+        tattoos: {},
+        stores: {},
+        categories: {}
+      };
+      const matchReport = fixtureData[fixtureData.length - 1];
+      for (const row of matchReport.matches) {
+        if (row.status !== "matched") continue;
+        const node = row.record_node;
+        finalExisting[node][row.record_id] = {
+          id: row.record_id,
+          name: row.record_name,
+          source_id: row.source_id,
+          price: row.record_price
+        };
+      }
+      const finalPlan = await api.analyzeImport(finalBundle, null, "skip", finalExisting);
+      const finalSummary = api.getImportSummary(finalPlan);
+      check("all final import files preview with exact linked dependencies",
+        finalSummary.total === 97 &&
+          finalSummary.newRecords === 32 &&
+          finalSummary.existingDuplicates === 65 &&
+          finalSummary.invalid === 0 &&
+          finalSummary.unresolved === 0 &&
+          finalSummary.eligible === 32);
+      const afterFirstImport = Object.fromEntries(
+        Object.entries(finalExisting).map(([node, records]) => [node, { ...records }])
+      );
+      const imageUpdateFile = finalFiles.find(
+        ([name]) => name === "customization_image_updates.json"
+      )[1];
+      const imageUpdatePlan = await api.analyzeImport(
+        imageUpdateFile, null, "update", afterFirstImport
+      );
+      for (const entry of api.selectImportEntries(imageUpdatePlan, "update")) {
+        afterFirstImport[entry.node][entry.id] = {
+          ...afterFirstImport[entry.node][entry.id],
+          ...entry.data
+        };
+      }
+      for (const entry of api.selectImportEntries(finalPlan)) {
+        afterFirstImport[entry.node][entry.id] = { id: entry.id, ...entry.data };
+      }
+      const repeatedFinalPlan = await api.analyzeImport(
+        finalBundle, null, "skip", afterFirstImport
+      );
+      const repeatedFinalSummary = api.getImportSummary(repeatedFinalPlan);
+      check("reimporting the complete bundle is ID-deduplicated and writes nothing",
+        repeatedFinalSummary.total === 97 &&
+          repeatedFinalSummary.existingDuplicates === 97 &&
+          repeatedFinalSummary.newRecords === 0 &&
+          repeatedFinalSummary.invalid === 0 &&
+          repeatedFinalSummary.unresolved === 0 &&
+          repeatedFinalSummary.eligible === 0);
+      check("final outfit import retains 14 drafts and the verified Lucia Look 06 total",
+        Object.keys(finalBundle.outfits).length === 14 &&
+          Object.values(finalBundle.outfits).every((outfit) => outfit.published === false) &&
+          finalBundle.outfits.asset_draft_lucia_06.total_price === 1295);
+      }
+
+      document.querySelector("#results").textContent =
+        `Passed ${assertions.length} importer mock-data assertions.` +
+        (availableFixtures ? "" : " Three optional local fixture checks were skipped; add ?with-fixtures=1 to run them.");
+    } catch (error) {
+      document.querySelector("#results").textContent =
+        `Failed after ${assertions.length} assertions: ${error.message}`;
+      throw error;
+    }
+  </script>
+</body>
+</html>
