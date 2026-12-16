@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <base href="../">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lookbook mock-data tests</title>
+  <link rel="stylesheet" href="css/design-tokens.css">
+  <link rel="stylesheet" href="css/public-base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/home.css">
+</head>
+<body>
+  <h1>Lookbook mock-data tests</h1>
+  <pre id="results" role="status">Running…</pre>
+  <div id="site-status"></div>
+  <section class="editorial-section" style="width: 800px">
+    <div id="carousel-controls" hidden>
+      <button id="carousel-pause"><i></i><span></span></button>
+      <button id="carousel-previous"></button>
+      <button id="carousel-next"></button>
+    </div>
+    <p id="carousel-state">Loading</p>
+    <div class="carousel-track" id="outfit-carousel"></div>
+  </section>
+  <div id="featured-collections"></div>
+  <script type="module">
+    import { initRollingCtas } from "./js/cta-roll.mjs";
+    import { imageAdjustmentStyle } from "./js/image-adjustments.mjs";
+    import {
+      escapeHtml, initSaveButtons, refreshSaveButtons, imageSource, outfitCard,
+      recordEntries, featuredCollections
+    } from "./js/public-utils.mjs";
+
+    const assertions = [];
+    const check = (name, passed) => {
+      assertions.push(name);
+      if (!passed) throw new Error(name);
+    };
+    const results = document.querySelector("#results");
+    const carousel = document.querySelector("#outfit-carousel");
+    const section = carousel.closest("section");
+    const savedBefore = localStorage.getItem("vcd:saved-outfits");
+    const syncSaved = () => refreshSaveButtons(carousel);
+    window.addEventListener("vcd:saved-changed", syncSaved);
+
+    try {
+      let resolveOutfits;
+      const loaded = new Promise((resolve) => { resolveOutfits = resolve; });
+      const motion = { matches: false, addEventListener(_type, callback) { this.change = callback; } };
+      const frames = new Map();
+      let frameId = 0;
+      let time = 0;
+      const nextFrame = () => {
+        time += 50;
+        const callbacks = [...frames.values()];
+        frames.clear();
+        callbacks.forEach((callback) => callback(time));
+      };
+      const stubs = {
+        getAll: async () => ({}),
+        getPublishedOutfits: () => loaded,
+        initRollingCtas, imageAdjustmentStyle, escapeHtml,
+        initPublicShell: () => {}, initSaveButtons, imageSource, outfitCard,
+        recordEntries, featuredCollections,
+        matchMedia: (query) => query.includes("reduced-motion") ? motion : { matches: false },
+        requestAnimationFrame: (callback) => { frames.set(++frameId, callback); return frameId; },
+        cancelAnimationFrame: (id) => frames.delete(id)
+      };
+      const source = (await (await fetch("js/main.js")).text())
+        .replace(/^import\b[\s\S]*?;\s*/gm, "");
+      new Function(...Object.keys(stubs), source)(...Object.values(stubs));
+      check("waits for published outfit data", carousel.children.length === 0 && !frames.size);
+
+      const records = Object.fromEntries(Array.from({ length: 14 }, (_, index) =>
+        [`outfit-${index}`, { name: `Look ${index}`, published: true }]));
+      records.draft = { name: "Draft", published: false };
+      resolveOutfits(records);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const groups = [...carousel.querySelectorAll(".carousel-group")];
+      const ids = (group) => [...group.querySelectorAll("[data-outfit-id]")].map((card) => card.dataset.outfitId);
+      const originalIds = ids(groups[0]);
+      check("every published outfit appears once per shuffled cycle",
+        originalIds.length === 14 && new Set(originalIds).size === 14 &&
+        JSON.stringify(originalIds) === JSON.stringify(ids(groups[1])) &&
+        groups[1].getAttribute("aria-hidden") === "true" &&
+        [...groups[1].querySelectorAll("a, button")].every((item) => item.tabIndex === -1));
+
+      nextFrame();
+      for (let index = 0; index < 30; index += 1) nextFrame();
+      check("carousel scrolls continuously", carousel.scrollLeft > 20);
+      const beforeHover = carousel.scrollLeft;
+      section.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+      nextFrame();
+      check("hover pauses motion", carousel.scrollLeft === beforeHover && !frames.size);
+      section.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+      nextFrame();
+      nextFrame();
+      check("motion resumes after hover", carousel.scrollLeft > beforeHover);
+      section.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      check("keyboard focus pauses motion", !frames.size);
+      section.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      check("motion resumes when focus leaves", frames.size === 1);
+
+      const gap = parseFloat(getComputedStyle(carousel).columnGap);
+      const cycleWidth = groups[0].getBoundingClientRect().width + gap;
+      carousel.scrollLeft = cycleWidth - 2;
+      section.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+      section.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+      nextFrame();
+      nextFrame();
+      nextFrame();
+      check("loop wraps without a blank space", carousel.scrollLeft < 10 &&
+        carousel.scrollWidth >= cycleWidth + carousel.clientWidth);
+
+      localStorage.removeItem("vcd:saved-outfits");
+      const cloneButton = groups[1].querySelector("[data-save-id]");
+      cloneButton.click();
+      check("duplicate cards retain working bookmarks and links",
+        JSON.parse(localStorage.getItem("vcd:saved-outfits")).includes(originalIds[0]) &&
+        groups[0].querySelector("[data-save-id]").getAttribute("aria-pressed") === "true" &&
+        groups[1].querySelector("a").getAttribute("href").includes(encodeURIComponent(originalIds[0])));
+
+      carousel.scrollLeft = 0;
+      carousel.dispatchEvent(new Event("touchstart"));
+      check("touch pauses motion and leaves room to swipe in either direction",
+        !frames.size && carousel.scrollLeft > 0);
+      carousel.dispatchEvent(new Event("touchcancel"));
+      motion.matches = true;
+      motion.change();
+      check("reduced motion stops automatic scrolling", !frames.size);
+      motion.matches = false;
+      motion.change();
+
+      results.textContent = `Passed ${assertions.length} Lookbook mock-data assertions.`;
+    } catch (error) {
+      results.textContent = `Failed after ${assertions.length} assertions: ${error.message}`;
+      console.error(error);
+    } finally {
+      if (savedBefore === null) localStorage.removeItem("vcd:saved-outfits");
+      else localStorage.setItem("vcd:saved-outfits", savedBefore);
+      window.removeEventListener("vcd:saved-changed", syncSaved);
+    }
+  </script>
+</body>
+</html>

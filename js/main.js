@@ -19,13 +19,16 @@ const collectionsContainer = document.querySelector("#featured-collections");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 let outfits = [];
-let order = [];
-let startIndex = 0;
 let timer = 0;
-let pausedByUser = reducedMotion.matches;
+let animationFrame = 0;
+let lastFrameTime = 0;
+let position = 0;
+let cycleWidth = 0;
+let pausedByUser = false;
 let pointerInside = false;
 let focusInside = false;
-let manualPauseUntil = 0;
+let touching = false;
+let interactionPauseUntil = 0;
 
 initPublicShell();
 
@@ -35,16 +38,11 @@ function visibleCount() {
   return 4;
 }
 
-let carouselVisibleCount = visibleCount();
 let carouselResizeFrame = 0;
 window.addEventListener("resize", () => {
   cancelAnimationFrame(carouselResizeFrame);
   carouselResizeFrame = requestAnimationFrame(() => {
-    const count = visibleCount();
-    if (count === carouselVisibleCount) return;
-    carouselVisibleCount = count;
-    renderCarousel();
-    scheduleCarousel();
+    sizeCarousel();
   });
 }, { passive: true });
 
@@ -57,42 +55,31 @@ function shuffle(items) {
   return shuffled;
 }
 
-function carouselItems() {
-  const count = Math.min(visibleCount(), order.length);
-  if (startIndex + count > order.length) startIndex = 0;
-  return order.slice(startIndex, startIndex + count).map((index) => outfits[index]);
-}
-
-function renderCarousel(animate = false) {
+function renderCarousel() {
   if (!outfits.length) {
+    carouselState.hidden = false;
     carouselState.className = "empty-state";
     carouselState.textContent = "No published outfits yet. New looks will appear here when they are ready.";
     carousel.replaceChildren();
     carouselControls.hidden = true;
-    syncMotionPreference();
     return;
   }
 
-  const displayItems = carouselItems();
-  carousel.innerHTML = displayItems.map((outfit) => outfitCard(outfit)).join("");
-  if (animate) {
-    carousel.classList.add("is-changing");
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      carousel.classList.remove("is-changing");
-    }));
-  }
+  const group = document.createElement("div");
+  group.className = "carousel-group";
+  group.innerHTML = shuffle(outfits).map((outfit) => outfitCard(outfit)).join("");
+  const clone = group.cloneNode(true);
+  clone.classList.add("carousel-group--clone");
+  clone.setAttribute("aria-hidden", "true");
+  clone.querySelectorAll("a, button").forEach((element) => { element.tabIndex = -1; });
+  carousel.replaceChildren(group, clone);
   initSaveButtons(carousel);
   carouselState.hidden = true;
-  carouselControls.hidden = order.length <= displayItems.length;
-  carousel.style.setProperty("--visible-count", String(displayItems.length));
-  document.querySelector("#carousel-previous").disabled = order.length <= displayItems.length;
-  document.querySelector("#carousel-next").disabled = order.length <= displayItems.length;
-  syncMotionPreference();
+  sizeCarousel();
 }
 
 function syncMotionPreference() {
   const pauseButton = document.querySelector("#carousel-pause");
-  if (reducedMotion.matches) pausedByUser = true;
   pauseButton.hidden = reducedMotion.matches || outfits.length <= visibleCount();
   const pauseIcon = pauseButton.querySelector("i");
   pauseIcon.classList.toggle("fa-play", pausedByUser);
@@ -102,43 +89,65 @@ function syncMotionPreference() {
   pauseButton.setAttribute("aria-pressed", String(pausedByUser));
 }
 
-function startNewCycle() {
-  order = shuffle(outfits.map((_, index) => index));
-  startIndex = 0;
-}
-
-function advance(direction = 1) {
-  if (order.length <= visibleCount()) return;
-  if (direction > 0) {
-    if (startIndex + visibleCount() >= order.length) startNewCycle();
-    else startIndex += 1;
-  } else if (startIndex > 0) {
-    startIndex -= 1;
-  } else {
-    startNewCycle();
-    startIndex = Math.max(0, order.length - visibleCount());
-  }
-  renderCarousel(true);
-  manualPauseUntil = Date.now() + 4500;
+function sizeCarousel() {
+  const group = carousel.querySelector(".carousel-group");
+  if (!group) return;
+  const oldWidth = cycleWidth;
+  const oldPosition = carousel.scrollLeft;
+  const count = visibleCount();
+  const gap = parseFloat(getComputedStyle(carousel).columnGap);
+  carousel.style.setProperty("--carousel-card-width", `${(carousel.clientWidth - gap * (count - 1)) / count}px`);
+  const looping = outfits.length > count;
+  carousel.classList.toggle("is-looping", looping);
+  cycleWidth = looping ? group.getBoundingClientRect().width + gap : 0;
+  position = oldWidth && cycleWidth ? (oldPosition / oldWidth) * cycleWidth : 0;
+  carousel.scrollLeft = position;
+  carouselControls.hidden = !looping;
+  syncMotionPreference();
   scheduleCarousel();
 }
 
 function isPaused() {
-  return pausedByUser || pointerInside || focusInside || reducedMotion.matches;
+  return pausedByUser || pointerInside || focusInside || touching || reducedMotion.matches;
 }
 
 function scheduleCarousel() {
   clearTimeout(timer);
-  if (!outfits.length || order.length <= visibleCount() || isPaused()) return;
-  const manualPause = manualPauseUntil - Date.now();
-  if (manualPause > 0) {
-    timer = setTimeout(scheduleCarousel, manualPause);
+  cancelAnimationFrame(animationFrame);
+  animationFrame = 0;
+  lastFrameTime = 0;
+  if (!cycleWidth || isPaused()) return;
+  const remaining = interactionPauseUntil - Date.now();
+  if (remaining > 0) {
+    timer = setTimeout(scheduleCarousel, remaining);
     return;
   }
-  timer = setTimeout(() => {
-    advance(1);
-    scheduleCarousel();
-  }, 5000);
+  position = carousel.scrollLeft % cycleWidth;
+  animationFrame = requestAnimationFrame(animateCarousel);
+}
+
+function animateCarousel(time) {
+  if (lastFrameTime) {
+    position = (position + Math.min(time - lastFrameTime, 50) * 0.035) % cycleWidth;
+    carousel.scrollLeft = position;
+  }
+  lastFrameTime = time;
+  animationFrame = requestAnimationFrame(animateCarousel);
+}
+
+function pauseAfterInteraction() {
+  interactionPauseUntil = Date.now() + 1500;
+  scheduleCarousel();
+}
+
+function advance(direction) {
+  if (!cycleWidth) return;
+  const gap = parseFloat(getComputedStyle(carousel).columnGap);
+  const distance = parseFloat(getComputedStyle(carousel).getPropertyValue("--carousel-card-width")) + gap;
+  if (direction < 0 && carousel.scrollLeft < distance) carousel.scrollLeft += cycleWidth;
+  if (direction > 0 && carousel.scrollLeft >= cycleWidth) carousel.scrollLeft -= cycleWidth;
+  carousel.scrollBy({ left: direction * distance, behavior: reducedMotion.matches ? "auto" : "smooth" });
+  pauseAfterInteraction();
 }
 
 function renderCollections(categories) {
@@ -169,9 +178,7 @@ async function initializeHome() {
   try {
     outfits = recordEntries(await getPublishedOutfits())
       .filter((outfit) => outfit.published === true);
-    startNewCycle();
     renderCarousel();
-    scheduleCarousel();
   } catch (error) {
     carouselState.className = "error-state";
     carouselState.textContent = error?.code === "PERMISSION_DENIED"
@@ -195,11 +202,13 @@ document.querySelector("#carousel-pause").addEventListener("click", () => {
   syncMotionPreference();
   scheduleCarousel();
 });
-carouselRegion.addEventListener("pointerenter", () => {
+carouselRegion.addEventListener("pointerenter", (event) => {
+  if (event.pointerType === "touch") return;
   pointerInside = true;
   scheduleCarousel();
 });
-carouselRegion.addEventListener("pointerleave", () => {
+carouselRegion.addEventListener("pointerleave", (event) => {
+  if (event.pointerType === "touch") return;
   pointerInside = false;
   scheduleCarousel();
 });
@@ -213,24 +222,27 @@ carouselRegion.addEventListener("focusout", (event) => {
     scheduleCarousel();
   }
 });
-carousel.addEventListener("pointerdown", (event) => {
-  if (event.pointerType === "touch") carousel.dataset.touchStart = String(event.clientX);
-});
-carousel.addEventListener("pointerup", (event) => {
-  if (event.pointerType !== "touch" || !carousel.dataset.touchStart) return;
-  const distance = event.clientX - Number(carousel.dataset.touchStart);
-  delete carousel.dataset.touchStart;
-  if (Math.abs(distance) > 40) advance(distance < 0 ? 1 : -1);
-});
+carousel.addEventListener("touchstart", () => {
+  touching = true;
+  if (cycleWidth && carousel.scrollLeft < 1) carousel.scrollLeft += cycleWidth;
+  scheduleCarousel();
+}, { passive: true });
+carousel.addEventListener("touchend", () => {
+  touching = false;
+  pauseAfterInteraction();
+}, { passive: true });
+carousel.addEventListener("touchcancel", () => {
+  touching = false;
+  pauseAfterInteraction();
+}, { passive: true });
+carousel.addEventListener("scroll", () => {
+  if (!touching && Date.now() < interactionPauseUntil) {
+    pauseAfterInteraction();
+  }
+}, { passive: true });
 reducedMotion.addEventListener("change", () => {
   syncMotionPreference();
   scheduleCarousel();
 });
-window.addEventListener("resize", () => {
-  renderCarousel();
-  syncMotionPreference();
-  scheduleCarousel();
-});
-
 syncMotionPreference();
 initializeHome();

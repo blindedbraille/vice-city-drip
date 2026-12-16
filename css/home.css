@@ -108,15 +108,35 @@
 }
 
 .carousel-track {
-  display: grid;
-  grid-template-columns: repeat(var(--visible-count, 4), minmax(0, 1fr));
-  gap: clamp(12px, 1.6vw, 28px);
-  transition: opacity 180ms ease, transform 180ms ease;
+  --carousel-gap: clamp(12px, 1.6vw, 28px);
+  display: flex;
+  gap: var(--carousel-gap);
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
 }
 
-.carousel-track.is-changing {
-  opacity: 0.55;
-  transform: translateY(3px);
+.carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel-group {
+  display: flex;
+  flex: none;
+  gap: var(--carousel-gap);
+}
+
+.carousel-group > .outfit-card {
+  flex: 0 0 var(--carousel-card-width);
+  min-width: 0;
+}
+
+.carousel-track > .outfit-skeleton {
+  flex: 1 0 20%;
+}
+
+.carousel-track:not(.is-looping) .carousel-group--clone {
+  display: none;
 }
 
 .carousel-controls {
@@ -266,10 +286,6 @@
 }
 
 @media (max-width: 900px) {
-  .carousel-track {
-    --visible-count: 3;
-  }
-
   .collection-feature-grid {
     grid-template-columns: 1fr;
   }
@@ -311,8 +327,7 @@
   }
 
   .carousel-track {
-    --visible-count: 2;
-    gap: 12px;
+    --carousel-gap: 12px;
   }
 
   .section-heading-row {
