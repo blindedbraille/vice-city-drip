@@ -46,6 +46,30 @@
   <div class="global-status" id="site-status" role="status" aria-live="polite"></div>
   <main class="public-main">
     <section class="about-hero">
+      <div class="about-hero__wall" aria-hidden="true">
+        <div class="about-hero__row">
+          <div class="about-hero__images">
+            <img src="images/outfits/Jason/SaasBee-fit-jason.jpg" alt="" decoding="async">
+            <img src="images/outfits/Lucia/90s-hip-hop-fit-lucia.jpg" alt="" decoding="async">
+            <img src="images/outfits/Jason/betta_rdr2-fit-jason.jpg" alt="" decoding="async">
+            <img src="images/outfits/Lucia/PLuZArtworks-fit-lucia.jpg" alt="" decoding="async">
+            <img src="images/outfits/Jason/giobiwanx-fit-jason.jpg" alt="" decoding="async">
+            <img src="images/outfits/Lucia/ViceCityBaddie-fit-lucia.jpg" alt="" decoding="async">
+            <img src="images/outfits/Jason/leonida-nights-fit-jason.jpg" alt="" decoding="async">
+          </div>
+        </div>
+        <div class="about-hero__row">
+          <div class="about-hero__images">
+            <img src="images/outfits/Lucia/gemothy-fit-lucia.jpg" alt="" decoding="async">
+            <img src="images/outfits/Jason/mydadhatesmemes-fit-jason.jpg" alt="" decoding="async">
+            <img src="images/outfits/Lucia/orange-dreadsicle-racing-fit-lucia.jpg" alt="" decoding="async">
+            <img src="images/outfits/Jason/spideymasc-fit-jason.jpg" alt="" decoding="async">
+            <img src="images/outfits/Lucia/otwpetal-fit.jpg" alt="" decoding="async">
+            <img src="images/outfits/Jason/starlesstides-fit-jason.jpg" alt="" decoding="async">
+            <img src="images/outfits/Lucia/xbanksiex-fit-lucia.jpg" alt="" decoding="async">
+          </div>
+        </div>
+      </div>
       <div class="about-hero__inner">
         <h1>Vice City, <em>in character.</em></h1>
         <p>A considered look at personal style, character fashion and the details that make a look feel like its own.</p>
@@ -73,6 +97,12 @@
   <script type="module">
     import { initPublicShell } from "./js/public-utils.mjs";
     initPublicShell();
+
+    const wall = document.querySelector(".about-hero__wall");
+    wall.querySelectorAll(".about-hero__row").forEach((row) => {
+      row.append(row.firstElementChild.cloneNode(true));
+    });
+    wall.classList.add("about-hero__wall--animated");
   </script>
 </body>
 </html>
