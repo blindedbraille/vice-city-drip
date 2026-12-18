@@ -20,8 +20,12 @@ let outfits = [];
 let index = [];
 let visibleLimit = batchSize;
 let dataWarnings = [];
+let searchReady = false;
+let announceWhenReady = false;
+let searchError = "";
 
 initPublicShell();
+input.value = new URLSearchParams(location.search).get("q") || "";
 
 function relatedNames(ids, records) {
   return relationshipIds(ids).map((id) => records[id]?.name || "").filter(Boolean);
@@ -79,12 +83,14 @@ async function initialize() {
     const tattoos = await optionalNode("tattoos");
     outfits = recordEntries(published).filter((outfit) => outfit.published === true);
     index = outfits.map((outfit) => makeSearchIndex(outfit, categories, clothing, hairstyles, tattoos));
-    input.value = new URLSearchParams(location.search).get("q") || "";
     render();
+    searchReady = true;
+    if (announceWhenReady) announce(notice.textContent);
   } catch (error) {
     notice.textContent = error?.code === "PERMISSION_DENIED"
       ? "Firebase denied public access to the published archive."
       : "Search is unavailable because the published archive could not be loaded.";
+    searchError = notice.textContent;
     resultsNode.innerHTML = '<p class="error-state">Please try again later.</p>';
     announce(error.message || "Unable to load public search data.", "assertive");
   }
@@ -98,11 +104,18 @@ form.addEventListener("submit", (event) => {
   else params.delete("q");
   const queryString = params.toString();
   history.replaceState(null, "", `${location.pathname}${queryString ? `?${queryString}` : ""}`);
-  render();
+  if (searchReady) {
+    render();
+    announce(notice.textContent);
+  } else if (searchError) {
+    announce(searchError, "assertive");
+  } else {
+    announceWhenReady = true;
+  }
 });
 input.addEventListener("input", () => {
   visibleLimit = batchSize;
-  render();
+  if (searchReady) render();
 });
 moreButton.addEventListener("click", () => {
   visibleLimit += batchSize;

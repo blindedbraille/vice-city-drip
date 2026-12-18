@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <base href="../">
+  <title>Search mock-data tests</title>
+</head>
+<body>
+  <h1>Search mock-data tests</h1>
+  <pre id="results" role="status">Running…</pre>
+  <form id="search-form"><input id="search-query" type="search"><button type="submit">Search</button></form>
+  <p id="search-notice"></p>
+  <div id="search-results"></div>
+  <button id="search-more" hidden>Load more</button>
+  <script type="module">
+    import { outfitCard, recordEntries, relationshipIds, tagsOf } from "./js/public-utils.mjs";
+
+    const results = document.querySelector("#results");
+    const form = document.querySelector("#search-form");
+    const input = document.querySelector("#search-query");
+    const notice = document.querySelector("#search-notice");
+    const output = document.querySelector("#search-results");
+    const originalUrl = location.href;
+    let assertions = 0;
+    const check = (name, passed) => {
+      assertions += 1;
+      if (!passed) throw new Error(name);
+    };
+
+    try {
+      history.replaceState(null, "", "?q=initial");
+      let resolveOutfits;
+      const published = new Promise((resolve) => { resolveOutfits = resolve; });
+      const announcements = [];
+      const stubs = {
+        getAll: async (node) => node === "categories" ? { city: { name: "Streetwear" } } : {},
+        getPublishedOutfits: () => published,
+        announce: (message) => announcements.push(message),
+        initPublicShell: () => {},
+        initSaveButtons: () => {},
+        outfitCard, recordEntries, relationshipIds, tagsOf
+      };
+      const source = (await (await fetch("js/search.js")).text())
+        .replace(/^import\b[\s\S]*?;\s*/gm, "");
+      new Function(...Object.keys(stubs), source)(...Object.values(stubs));
+      check("existing URL query is loaded immediately", input.value === "initial");
+
+      input.value = "Jason";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      form.querySelector("button").click();
+      check("clicking Search preserves the query while data loads",
+        new URLSearchParams(location.search).get("q") === "Jason" && !output.textContent.includes("No published"));
+      resolveOutfits({
+        a: { name: "Night Drive", character: "Jason", published: true, category_ids: { city: true } },
+        b: { name: "Day Look", character: "Lucia", published: true },
+        draft: { name: "Hidden", character: "Jason", published: false }
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      check("submitted query runs after loading and excludes drafts",
+        input.value === "Jason" && output.querySelectorAll(".outfit-card").length === 1 &&
+        output.textContent.includes("Night Drive") && announcements.at(-1).includes("1 published look"));
+
+      input.value = "Streetwear";
+      form.requestSubmit();
+      check("keyboard-style form submission searches collection names",
+        new URLSearchParams(location.search).get("q") === "Streetwear" &&
+        output.textContent.includes("Night Drive") && !output.textContent.includes("Day Look"));
+      input.value = "no matches";
+      form.querySelector("button").click();
+      check("unmatched searches show an empty state", output.textContent.includes("No published outfits match"));
+      input.value = "";
+      form.querySelector("button").click();
+      check("clearing and submitting restores published outfits",
+        !new URLSearchParams(location.search).has("q") && output.querySelectorAll(".outfit-card").length === 2 &&
+        notice.textContent.includes("2 published looks"));
+      results.textContent = `Passed ${assertions} search mock-data assertions.`;
+    } catch (error) {
+      results.textContent = `Failed after ${assertions} assertions: ${error.message}`;
+      console.error(error);
+    } finally {
+      history.replaceState(null, "", originalUrl);
+    }
+  </script>
+</body>
+</html>
