@@ -38,6 +38,50 @@ In the outfit editor, search and filter the component pickers without leaving th
 
 Saving an already published outfit preserves its published status; the current CMS does **not** provide an explicit unpublish action. Authentication and write workflows still require an authorized administrator's live verification. Never put administrator credentials in the repository or submission documents.
 
+## CMS Testing Instructions
+
+The website uses a single-administrator CMS connected to Firebase.
+Public users can browse outfits without creating an account.
+
+### 1. Administrator Login
+- Open the deployed website.
+- Navigate to the CMS login page.
+- Sign in using the administrator credentials provided in the private assignment submission.
+
+### 2. Create an Outfit
+- Open the outfit management section.
+- Enter an outfit name, character and category.
+- Select clothing items, hairstyles and accessories from the database.
+- Upload outfit images and save the record.
+- Verify that the new outfit appears on the public-facing website.
+
+### 3. Edit an Outfit
+- Select an existing outfit.
+- Modify its information, clothing items or images.
+- Save the changes and verify that the website reflects the updated data.
+
+### 4. Delete an Outfit
+- Select a test outfit.
+- Delete the record.
+- Verify that the outfit is removed from the public-facing website.
+
+### 5. Update Clothing Data
+- Navigate to the clothing database within the CMS.
+- Select an existing catalogue item.
+- Override inaccurate or missing information, such as pricing or images.
+- Save the changes and verify that the updated information is displayed.
+
+### 6. Test Public-Facing Functionality
+- Browse and search the outfit collection.
+- Apply filters and adjust the collection grid.
+- View outfit details, clothing breakdowns, prices and locations.
+- Test the website on desktop and mobile screen sizes.
+
+### Known Data Limitations
+- Some clothing catalogue items do not have images.
+- Tattoo pricing is unavailable in the original dataset.
+- The CMS supports manual data corrections and future catalogue updates.
+
 ## Attribution and sources
 
 Grand Theft Auto, its characters and game imagery are associated with Rockstar Games and Take-Two Interactive; this is an independent fan project and is not endorsed by them. Catalogue records and local photographs were already supplied with the project. Individual image creators, original sources, reuse permissions and catalogue provenance still require verification; filenames are not proof of attribution. Verified credits and source URLs can be recorded in the CMS.
